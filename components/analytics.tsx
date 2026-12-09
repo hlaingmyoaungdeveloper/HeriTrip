@@ -475,10 +475,10 @@ export async function Analytics({
   topShops.clear();
   for (const [name, amount] of leaders) topShops.set(name, amount);
   const metrics: [string, ReactNode][] = [
-    ["Delivered sales", <Money amount={revenue} />],
-    ["This month", <Money amount={monthly.get(new Date().toISOString().slice(0, 7)) || 0} />],
+    ["Delivered sales", <Money key="delivered-sales" amount={revenue} />],
+    ["This month", <Money key="this-month" amount={monthly.get(new Date().toISOString().slice(0, 7)) || 0} />],
     ["Orders", Number(summary?.count ?? 0)],
-    ["Average order value", <Money amount={averageOrder} />],
+    ["Average order value", <Money key="average-order-value" amount={averageOrder} />],
     ["Pending", statuses.get("PENDING") || 0],
     ["Completed", statuses.get("DELIVERED") || 0],
     ["Products", products],
