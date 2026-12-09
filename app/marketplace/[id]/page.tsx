@@ -6,7 +6,6 @@ import { liveProduct, mmk } from "@/lib/catalog";
 import { Intro } from "@/components/catalog";
 import { ProductPhotos } from "@/components/product-photos";
 import { ProductAddButton } from "@/components/product-add-button";
-import { BackButton } from "@/components/back-button";
 
 export default async function Product({
   params,
@@ -24,7 +23,6 @@ export default async function Product({
   if (!p) notFound();
   return (
     <article className="wrap page stack">
-      <BackButton fallback="/marketplace" />
       <div className="split">
         <ProductPhotos product={p} />
         <div className="stack">

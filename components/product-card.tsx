@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShoppingCart } from "lucide-react";
+import { LoaderCircle, ShoppingCart } from "lucide-react";
 import type { Product, Shop } from "@prisma/client";
 import { mmk } from "@/lib/catalog";
 import { optimizedImageSource } from "@/lib/images";
@@ -20,7 +20,7 @@ export function ProductCard({
   signedIn?: boolean;
   saved?: boolean;
 }) {
-  const { addProduct } = useCartSelection();
+  const { addProduct, addingProductId } = useCartSelection();
   const href = "/marketplace/" + product.id;
 
   return (
@@ -71,6 +71,8 @@ export function ProductCard({
               <button
                 type="button"
                 className="button product-cart-button"
+                disabled={addingProductId !== null}
+                aria-busy={addingProductId === product.id}
                 onClick={() =>
                   addProduct({
                     id: product.id,
@@ -82,8 +84,12 @@ export function ProductCard({
                   })
                 }
               >
-                <ShoppingCart size={17} />
-                Add to cart
+                {addingProductId === product.id ? (
+                  <LoaderCircle className="button-spinner" size={17} aria-hidden="true" />
+                ) : (
+                  <ShoppingCart size={17} />
+                )}
+                {addingProductId === product.id ? "Adding…" : "Add to cart"}
               </button>
             ) : (
               <Link className="button product-cart-button" href={"/sign-in?next=" + href}>

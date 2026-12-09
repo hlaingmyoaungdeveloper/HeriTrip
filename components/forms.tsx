@@ -10,6 +10,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
 import { LogoutModal } from "./logout-modal";
+import { notifyCartState } from "@/lib/cart-events";
 
 export async function post(path: string, data: unknown) {
   const r = await fetch("/api/" + path, {
@@ -34,6 +35,9 @@ export function Action({
   quiet = false,
   disabled = false,
   confirmation,
+  toastSuccess = false,
+  cancelLabel,
+  onCancel,
 }: {
   path: string;
   children?: ReactNode;
@@ -45,6 +49,9 @@ export function Action({
   quiet?: boolean;
   disabled?: boolean;
   confirmation?: string;
+  toastSuccess?: boolean;
+  cancelLabel?: string;
+  onCancel?: () => void;
 }) {
   const router = useRouter(),
     [busy, setBusy] = useState(false),
@@ -66,10 +73,25 @@ export function Action({
       ...data,
       ...Object.fromEntries(new FormData(event.currentTarget)),
     };
+    const form = event.currentTarget;
     try {
       const result = await post(path, body);
+      if (cancelLabel) {
+        const details = form.closest("details");
+        details?.removeAttribute("open");
+        details?.querySelector("summary")?.focus();
+      }
       setError(false);
-      setMessage(success);
+      if (toastSuccess) {
+        window.dispatchEvent(
+          new CustomEvent("app-toast", {
+            detail: { message: success, type: "success" },
+          }),
+        );
+      } else {
+        setMessage(success);
+      }
+      if (path === "checkout") notifyCartState([], 0);
       if (to || result.to) router.push(to || result.to);
       router.refresh();
     } catch (e) {
@@ -84,15 +106,44 @@ export function Action({
   return (
     <form className={className} onSubmit={submit}>
       {children}
-      <button
-        type="submit"
-        disabled={busy || disabled}
-        className={quiet ? "button secondary" : "button"}
-        aria-busy={busy}
-      >
-        {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
-        {label}
-      </button>
+      {cancelLabel ? (
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy}
+            onClick={(event) => {
+              const form = event.currentTarget.form;
+              form?.reset();
+              onCancel?.();
+              const details = form?.closest("details");
+              details?.removeAttribute("open");
+              details?.querySelector("summary")?.focus();
+            }}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="submit"
+            disabled={busy || disabled}
+            className={quiet ? "button secondary" : "button"}
+            aria-busy={busy}
+          >
+            {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
+            {label}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={busy || disabled}
+          className={quiet ? "button secondary" : "button"}
+          aria-busy={busy}
+        >
+          {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
+          {label}
+        </button>
+      )}
       {message && (
         <span
           role={error ? "alert" : "status"}
@@ -113,6 +164,7 @@ export function Field({
   choices,
   min,
   max,
+  placeholder,
 }: {
   name: string;
   label: string;
@@ -122,6 +174,7 @@ export function Field({
   choices?: string[];
   min?: number;
   max?: number;
+  placeholder?: string;
 }) {
   return (
     <label>
@@ -138,6 +191,7 @@ export function Field({
           defaultValue={value ?? ""}
           required={required}
           rows={3}
+          placeholder={placeholder}
         />
       ) : (
         <input
@@ -148,6 +202,7 @@ export function Field({
           min={min}
           max={max}
           step={type === "number" ? "any" : undefined}
+          placeholder={placeholder}
         />
       )}
     </label>
@@ -222,7 +277,7 @@ export function AuthForm({
         </>
       )}
       <label>
-        Email or username
+        Email address
         <span className="auth-input">
           <Mail size={18} aria-hidden="true" />
           <input autoComplete="email" name="email" type="email" required />

@@ -78,7 +78,7 @@ export function LogoutModal({
               </button>
               <button
                 type="button"
-                className="button modal-confirm"
+                className="button modal-confirm logout-confirm-button"
                 onClick={confirmLogout}
                 disabled={busy}
                 aria-busy={busy}

@@ -10,17 +10,13 @@ import {
   Package,
   ShoppingBag,
   MapPinned,
-  History,
-  MessageSquareText,
   BarChart3,
   Settings,
-  Warehouse,
-  BadgeDollarSign,
   ShoppingCart,
   ClipboardList,
   UserRoundCheck,
+  Bell,
 } from "lucide-react";
-import { BackButton } from "./back-button";
 import type { LucideIcon } from "lucide-react";
 const navigation: Record<"admin" | "seller", [string, string, LucideIcon][] > = {
   admin: [
@@ -29,10 +25,8 @@ const navigation: Record<"admin" | "seller", [string, string, LucideIcon][] > = 
     ["accounts?view=sellers", "Sellers", Store],
     ["applications", "Seller applications", UserRoundCheck],
     ["destinations", "Destinations", MapPinned],
-    ["history", "Historical content", History],
     ["listings", "Products", Package],
     ["orders", "Orders", ShoppingBag],
-    ["reviews", "Content review", MessageSquareText],
     ["analytics", "Analytics", BarChart3],
     ["settings", "Settings", Settings],
   ],
@@ -40,9 +34,7 @@ const navigation: Record<"admin" | "seller", [string, string, LucideIcon][] > = 
     ["dashboard", "Dashboard", LayoutDashboard],
     ["shop", "Store profile", Store],
     ["products", "My products", Package],
-    ["inventory", "Inventory", Warehouse],
     ["orders", "Orders", ShoppingCart],
-    ["sales", "Sales", BadgeDollarSign],
     ["pos", "POS", ClipboardList],
     ["analytics", "Reports", BarChart3],
     ["settings", "Store settings", Settings],
@@ -51,14 +43,21 @@ const navigation: Record<"admin" | "seller", [string, string, LucideIcon][] > = 
 export function DashboardShell({
   area,
   children,
+  adminName,
+  pendingApplications = 0,
 }: {
   area: keyof typeof navigation;
   children: React.ReactNode;
+  adminName?: string;
+  pendingApplications?: number;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   return (
-    <div className="work-area">
+    <div
+      className="work-area"
+      data-area={area === "admin" ? "admin" : undefined}
+    >
       <aside>
         <div className="workspace-brand">
           <span className="workspace-mark">{area === "admin" ? "H" : "S"}</span>
@@ -86,10 +85,30 @@ export function DashboardShell({
         <Logout />
       </aside>
       <div className="work-main">
-        {pathname !== `/${area}` && pathname !== `/${area}/dashboard` && (
-          <div className="work-main-back">
-            <BackButton fallback={"/" + area + "/dashboard"} />
-          </div>
+        {area === "admin" && (
+          <header className="admin-topbar">
+            <Link className="admin-topbar-brand" href="/admin/dashboard">
+              HeriTrip Admin
+            </Link>
+            <div className="admin-topbar-actions">
+              <Link
+                className="admin-notifications"
+                href="/admin/applications"
+                aria-label={`${pendingApplications} pending seller applications`}
+              >
+                <Bell size={19} aria-hidden="true" />
+                {pendingApplications > 0 && (
+                  <span>{pendingApplications}</span>
+                )}
+              </Link>
+              <Link className="admin-profile-link" href="/admin/settings">
+                <span className="admin-avatar" aria-hidden="true">
+                  {adminName?.trim().charAt(0).toUpperCase() || "A"}
+                </span>
+                <span>{adminName || "Administrator"}</span>
+              </Link>
+            </div>
+          </header>
         )}
         {children}
       </div>

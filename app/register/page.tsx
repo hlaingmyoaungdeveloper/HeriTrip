@@ -2,7 +2,6 @@ import { AuthForm } from "@/components/forms";
 import { Intro } from "@/components/catalog";
 import { safeNext } from "@/lib/next-path";
 import type { Query } from "@/lib/catalog";
-import { BackButton } from "@/components/back-button";
 export default async function Register({
   searchParams,
 }: {
@@ -19,7 +18,6 @@ export default async function Register({
           </div>
         </div>
         <div className="auth-card auth-register">
-          <BackButton fallback="/sign-in" />
           <Intro kicker="Discover · Save · Support" title="Create an account">
             Save heritage places and order from local makers.
           </Intro>

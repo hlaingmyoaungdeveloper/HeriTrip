@@ -3,24 +3,31 @@ import { Analytics } from "@/components/analytics";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
-import { Intro, Empty } from "@/components/catalog";
+import { Empty } from "@/components/catalog";
 import { Action, Field } from "@/components/forms";
 import { ProductForm } from "@/components/product-form";
 import { mmk } from "@/lib/catalog";
 import { SearchBar } from "@/components/search-bar";
 import { PosWorkspace } from "@/components/pos-workspace";
+import { ReportWorkspace } from "@/components/report-workspace";
 export async function SellerWorkspace({
   section = "all",
   since,
   query = "",
   stockFilter = "",
   searchApplied = false,
+  categoryFilter = "",
+  statusFilter = "",
+  pageParam = "1",
 }: {
   section?: string;
   since?: Date;
   query?: string;
   stockFilter?: string;
   searchApplied?: boolean;
+  categoryFilter?: string;
+  statusFilter?: string;
+  pageParam?: string;
 }) {
   const u = await pageUser("/seller", "SELLER"),
     shop = await db.shop.findFirstOrThrow({
@@ -29,6 +36,7 @@ export async function SellerWorkspace({
         products: {
           where: {
             name: { contains: query },
+            category: categoryFilter ? categoryFilter : undefined,
             stock:
               stockFilter === "low"
                 ? { lte: 5, gt: 0 }
@@ -45,24 +53,87 @@ export async function SellerWorkspace({
     where: { status: "PUBLISHED" },
     select: { id: true, name: true },
   });
+  const filteredProducts = shop.products.filter(
+    (product) =>
+      (!categoryFilter || product.category.toLowerCase().includes(categoryFilter.toLowerCase())) &&
+      (!statusFilter || product.status === statusFilter),
+  );
+  const productPageSize = 10;
+  const productPages = Math.max(1, Math.ceil(filteredProducts.length / productPageSize));
+  const productPage = Math.min(
+    productPages,
+    Math.max(1, Number.parseInt(pageParam, 10) || 1),
+  );
+  const dashboardStats = ["all", "dashboard"].includes(section)
+    ? await Promise.all([
+        db.product.count({ where: { shopId: shop.id } }),
+        db.order.count({ where: { shopId: shop.id } }),
+        db.order.count({ where: { shopId: shop.id, status: "PENDING" } }),
+        db.order.aggregate({
+          where: { shopId: shop.id, status: "DELIVERED" },
+          _sum: { total: true },
+        }),
+        db.product.count({ where: { shopId: shop.id, stock: { lte: 5 } } }),
+      ]).then(([products, orders, pending, revenue, lowStock]) => ({
+        products,
+        orders,
+        pending,
+        revenue: Number(revenue._sum.total ?? 0),
+        lowStock,
+      }))
+    : null;
+  const storeLocation = [shop.address, shop.destination, shop.region]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <section className="wrap page stack">
-      <div className="dashboard-header">
-        <div>
-          <Intro
-            kicker={shop.demo ? "Demo shop · Seller dashboard" : "Seller dashboard"}
-            title={`Welcome back, ${shop.name}`}
-          />
+      {["all", "dashboard"].includes(section) && (
+        <div className="dashboard-header">
+          <h1>Dashboard</h1>
         </div>
-        <div className="dashboard-header-actions">
-          <span className="dashboard-date">{new Date().toLocaleDateString("en-MM", { year:"numeric", month:"short", day:"numeric" })}</span>
-          <Link className="button compact" href="/seller/products">Add product</Link>
+      )}
+      {dashboardStats && (
+        <div className="grid cards dashboard-stats seller-stat-cards">
+          {[
+            ["Total products", dashboardStats.products, "/seller/products"],
+            ["Total orders", dashboardStats.orders, "/seller/orders"],
+            ["Pending orders", dashboardStats.pending, "/seller/orders"],
+            ["Delivered revenue", mmk(dashboardStats.revenue), "/seller/analytics"],
+            ["Low-stock items", dashboardStats.lowStock, "/seller/products"],
+          ].map(([label, value, href]) => (
+            <Link
+              className="panel seller-stat"
+              href={String(href)}
+              key={String(label)}
+            >
+              <span className="seller-stat-label">{label}</span>
+              <strong>{value}</strong>
+            </Link>
+          ))}
         </div>
-      </div>
-      {["all", "dashboard", "analytics"].includes(section) && (
+      )}
+      {["all", "dashboard"].includes(section) && (
         <Analytics shopId={shop.id} since={since} />
       )}
-      {section === "sales" && <Sales shopId={shop.id} since={since} />}
+      {section === "analytics" && (
+        <ReportWorkspace products={shop.products.map((product) => ({ id: product.id, name: product.name }))} />
+      )}
+      {["all", "products"].includes(section) && (
+        <div className="section-head seller-products-heading">
+          <div>
+            <span className="eyebrow">Catalog</span>
+            <h1>My products</h1>
+          </div>
+          <details className="destination-create">
+            <summary className="button">+ Add New Product</summary>
+            <div className="destination-create-panel panel seller-product-create-panel">
+              <h2>Add new product</h2>
+              <p>Enter the product details and save it to your catalog.</p>
+              <ProductForm destinations={destinations} />
+            </div>
+          </details>
+        </div>
+      )}
       {["inventory", "products"].includes(section) && (
         <SearchBar
           key={`${query}|${stockFilter}|${searchApplied}`}
@@ -80,12 +151,26 @@ export async function SellerWorkspace({
               <option value="out">Out of stock</option>
             </select>
           </label>
+          {section === "products" && (
+            <>
+              <label>
+                Category
+                <input name="category" defaultValue={categoryFilter} />
+              </label>
+              <label>
+                Status
+                <select name="status" defaultValue={statusFilter}>
+                  <option value="">All statuses</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="ARCHIVED">Archived</option>
+                </select>
+              </label>
+            </>
+          )}
         </SearchBar>
       )}
-      <nav className="subnav">
-        <Link href="/seller/orders">Seller orders</Link>
-        <Link href={"/shops/" + shop.id}>Public shop</Link>
-      </nav>
       {section === "pos" && (
         <PosWorkspace
           shopName={shop.name}
@@ -102,207 +187,124 @@ export async function SellerWorkspace({
         />
       )}
       {["all", "shop"].includes(section) && (
-        <div className="panel">
-          <details open={section === "shop"}>
-            <summary>Edit shop profile</summary>
-            <Action path="seller/shop" label="Save shop">
-              <ShopImage initial={shop.image} />
-              <ShopImage initial={shop.logo} label="Shop logo" name="logo" />
-              <Field
-                label="Business category"
-                name="businessCategory"
-                value={shop.businessCategory}
-                required={false}
-              />
-              <Field
-                label="Address"
-                name="address"
-                value={shop.address}
-                required={false}
-              />
-              <Field
-                label="Region"
-                name="region"
-                value={shop.region}
-                required={false}
-              />
-              <Field
-                label="Destination"
-                name="destination"
-                value={shop.destination}
-                required={false}
-              />
-              <Field
-                label="Latitude"
-                name="latitude"
-                type="number"
-                value={shop.latitude}
-                required={false}
-              />
-              <Field
-                label="Longitude"
-                name="longitude"
-                type="number"
-                value={shop.longitude}
-                required={false}
-              />
-              <Field name="name" label="Shop name" value={shop.name} />
-              <Field
-                name="contact"
-                label="Business contact"
-                value={shop.contact}
-              />
-              <Field
-                name="description"
-                type="textarea"
-                label="Description"
-                value={shop.description}
-              />
+        <section className="store-profile">
+          <header className="store-profile-header">
+            {shop.logo ? (
+              <img className="store-profile-logo" src={shop.logo} alt={`${shop.name} logo`} />
+            ) : (
+              <span className="store-profile-avatar">{shop.name.slice(0, 1).toUpperCase()}</span>
+            )}
+            <div>
+              <span className="eyebrow">Store profile</span>
+              <h1>{shop.name}</h1>
+              <p>{shop.businessCategory || "Business category not set"}</p>
+              <span className="store-profile-status">{shop.status}</span>
+            </div>
+            {shop.image && <img className="store-profile-cover" src={shop.image} alt={`${shop.name} cover`} />}
+          </header>
+          <div className="store-profile-overview">
+            <section className="panel store-profile-info">
+              <h2>About this store</h2>
+              <p>{shop.description || "Add a short description to introduce your store."}</p>
+            </section>
+            <section className="panel store-profile-info">
+              <h2>Contact and location</h2>
+              <dl>
+                <div><dt>Business contact</dt><dd>{shop.contact || "Not provided"}</dd></div>
+                <div><dt>Location</dt><dd>{storeLocation || "Not provided"}</dd></div>
+              </dl>
+            </section>
+          </div>
+          <details className="store-profile-edit">
+            <summary className="button secondary store-profile-edit-button">Edit Profile</summary>
+            <Action path="seller/shop" label="Save Changes" success="Store profile updated." toastSuccess cancelLabel="Cancel" className="form store-profile-form">
+            <section className="panel store-profile-section">
+              <h2>Store information</h2>
+              <div className="grid two">
+                <Field name="name" label="Shop name" value={shop.name} placeholder="Enter your store name" />
+                <Field label="Business category" name="businessCategory" value={shop.businessCategory} required={false} placeholder="e.g. Traditional crafts" />
+              </div>
+              <Field name="description" type="textarea" label="Store description" value={shop.description} placeholder="Introduce your store and its products" />
+            </section>
+            <section className="panel store-profile-section">
+              <h2>Contact and location</h2>
+              <div className="grid two">
+                <Field name="contact" label="Business contact" value={shop.contact} placeholder="Phone number or email" />
+                <Field label="Address" name="address" value={shop.address} required={false} placeholder="Street, village, or township" />
+                <Field label="Region" name="region" value={shop.region} required={false} placeholder="Enter the region" />
+                <Field label="Destination" name="destination" value={shop.destination} required={false} placeholder="Nearest destination" />
+                <Field label="Latitude" name="latitude" type="number" value={shop.latitude} required={false} placeholder="e.g. 21.17" />
+                <Field label="Longitude" name="longitude" type="number" value={shop.longitude} required={false} placeholder="e.g. 94.86" />
+              </div>
+            </section>
+            <section className="panel store-profile-section">
+              <h2>Images</h2>
+              <div className="grid two">
+                <ShopImage initial={shop.logo} label="Shop logo" name="logo" />
+                <ShopImage initial={shop.image} label="Shop cover" name="image" />
+              </div>
+            </section>
             </Action>
           </details>
-        </div>
+        </section>
       )}
       {["all", "products"].includes(section) && (
-        <div className="panel">
-          <details>
-            <summary>Add a listing</summary>
-            <ProductForm destinations={destinations} />
-          </details>
-        </div>
-      )}
-      {["all", "products", "inventory"].includes(section) && (
-        <>
-          <h2>{section === "inventory" ? "Inventory" : "Your listings"}</h2>
-          {!shop.products.length && <Empty>No products match this view.</Empty>}
-          {shop.products.map((p) => (
-            <div key={p.id} className="panel">
-              <div className="row spread">
-                <h3>{p.name}</h3>
-                <span className="pill">{p.status}</span>
-              </div>
-              <p>
-                {mmk(p.price)} · {p.stock} in stock
-              </p>
-              {p.stock <= 5 && (
-                <b>{p.stock === 0 ? "Out of stock" : "Low stock"}</b>
-              )}
-              <details>
-                <summary>Inventory history</summary>
-                {p.inventory.length ? (
-                  p.inventory.map((h) => (
-                    <p key={h.id}>
-                      {h.createdAt.toISOString().slice(0, 16)} UTC ·{" "}
-                      {h.previous} → {h.stock}
-                    </p>
-                  ))
-                ) : (
-                  <p>No changes recorded.</p>
-                )}
-              </details>
-              {section === "inventory" ? (
-                <Action
-                  path="seller/stock"
-                  label="Update stock"
-                  data={{ id: p.id, expectedStock: p.stock }}
-                >
-                  <Field
-                    name="stock"
-                    label="Units available"
-                    type="number"
-                    min={0}
-                    value={p.stock}
-                  />
-                </Action>
-              ) : (
-                <>
-                  <details>
-                    <summary>Delete listing</summary>
-                    <Action
-                      path="seller/delete-product"
-                      label="Confirm deletion"
-                      confirmation="Delete this unused listing?"
-                      data={{ id: p.id }}
-                      quiet
-                    />
-                  </details>
-                  {p.feedback && (
-                    <p className="notice">Review feedback — {p.feedback}</p>
-                  )}
-                  <details>
-                    <summary>Edit listing</summary>
-                    <ProductForm destinations={destinations} product={p} />
-                  </details>
-                </>
-              )}
-            </div>
-          ))}
-        </>
-      )}
-    </section>
-  );
-}
-
-async function Sales({ shopId, since }: { shopId: string; since?: Date }) {
-  const where = {
-    shopId,
-    status: "DELIVERED" as const,
-    createdAt: { gte: since },
-  };
-  const [summary, orders] = await Promise.all([
-    db.order.aggregate({ where, _sum: { total: true }, _count: true }),
-    db.order.findMany({
-      where,
-      select: { id: true, recipient: true, total: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
-  return (
-    <section className="stack">
-      <h2>Sales ledger</h2>
-      <form className="filters">
-        <label>
-          Orders since
-          <input
-            type="date"
-            name="since"
-            defaultValue={since?.toISOString().slice(0, 10)}
-          />
-        </label>
-        <button className="button">Apply dates</button>
-      </form>
-      <div className="panel">
-        <strong>{mmk(summary._sum.total ?? 0)}</strong>
-        <p>{summary._count} delivered orders</p>
-      </div>
-      {orders.length ? (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Recipient</th>
-                <th>Order date</th>
-                <th>Delivered value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <Link href={"/seller/orders/" + o.id} prefetch={false}>
-                      {o.id.slice(-8)}
-                    </Link>
-                  </td>
-                  <td>{o.recipient}</td>
-                  <td>{o.createdAt.toISOString().slice(0, 10)}</td>
-                  <td>{mmk(o.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p>No delivered sales in this period.</p>
+        <section className="seller-products">
+          <div className="table-scroll">
+            <table className="seller-data-table">
+              <thead>
+                <tr><th>No.</th><th>Product image</th><th>Product name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                {filteredProducts
+                  .slice((productPage - 1) * productPageSize, productPage * productPageSize)
+                  .map((p, index) => (
+                    <tr key={p.id}>
+                      <td>{index + 1}</td>
+                      <td>{p.image ? <img className="seller-product-image" src={p.image} alt={p.name} /> : <span className="seller-product-placeholder">—</span>}</td>
+                      <td><strong>{p.name}</strong></td>
+                      <td>{p.category}</td>
+                      <td>{mmk(p.price)}</td>
+                      <td>{p.stock}</td>
+                      <td><span className="admin-status-badge" data-status={p.status.toLowerCase()}>{p.status}</span></td>
+                      <td>
+                        <div className="seller-table-actions">
+                          <details>
+                            <summary className="button secondary compact">View</summary>
+                            <div className="admin-action-popover">
+                              <p>{p.description}</p>
+                              {p.feedback && <p>Review feedback: {p.feedback}</p>}
+                              <ProductForm destinations={destinations} product={p} />
+                            </div>
+                          </details>
+                          <details>
+                            <summary className="button secondary compact">Edit</summary>
+                            <div className="admin-action-popover">
+                              <ProductForm destinations={destinations} product={p} />
+                            </div>
+                          </details>
+                          <Action path="seller/delete-product" label="Delete" data={{ id: p.id }} confirmation="Delete this unused listing?" quiet toastSuccess className="admin-inline-action" />
+                          {p.status !== "ARCHIVED" ? (
+                            <Action path="seller/product" label="Archive" data={{ id: p.id, expectedStock: p.stock, name: p.name, description: p.description, category: p.category, price: p.price, stock: p.stock, image: p.image || "", status: "ARCHIVED", originId: p.originId || "", gallery: [] }} quiet toastSuccess className="admin-inline-action" />
+                          ) : (
+                            <Action path="seller/product" label="Restore" data={{ id: p.id, expectedStock: p.stock, name: p.name, description: p.description, category: p.category, price: p.price, stock: p.stock, image: p.image || "", status: "DRAFT", originId: p.originId || "", gallery: [] }} quiet toastSuccess className="admin-inline-action" />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          {!filteredProducts.length && <Empty>No products match this view.</Empty>}
+          {filteredProducts.length > 0 && (
+            <nav className="pagination" aria-label="Product pagination">
+              {productPage > 1 && <Link href={`/seller/products?page=${productPage - 1}`}>Previous</Link>}
+              <span>Page {productPage} of {productPages}</span>
+              {productPage < productPages && <Link href={`/seller/products?page=${productPage + 1}`}>Next</Link>}
+            </nav>
+          )}
+        </section>
       )}
     </section>
   );

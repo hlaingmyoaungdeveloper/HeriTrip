@@ -16,7 +16,11 @@ function Chart({
   money?: boolean;
   kind?: "bar" | "line" | "donut";
 }) {
-  const entries = Array.from(values);
+  const rawEntries = Array.from(values);
+  const isTimeline = rawEntries.every(([label]) => /^\d{4}-\d{2}/.test(label));
+  const entries = isTimeline
+    ? [...rawEntries].sort(([a], [b]) => a.localeCompare(b))
+    : rawEntries;
   const max = Math.max(1, ...values.values());
   const total = entries.reduce((sum, [, value]) => sum + value, 0);
   const points = entries.map(([, value], index) => {
@@ -25,6 +29,13 @@ function Chart({
     return [x, y] as const;
   });
   const line = points.map(([x, y]) => `${x},${y}`).join(" ");
+  let donutOffset = 0;
+  const donutSegments = entries.map(([name, value], index) => {
+    const length = total ? (value / total) * 276.46 : 0;
+    const offset = donutOffset;
+    donutOffset += length;
+    return { name, value, index, length, offset };
+  });
   return (
     <section className="panel chart-card">
       <h3>{title}</h3>
@@ -84,35 +95,22 @@ function Chart({
           >
             <title>{title}</title>
             <circle cx="60" cy="60" r="44" className="donut-track" />
-            {entries.reduce(
-              (segments, [name, value], index) => {
-                const length = total ? (value / total) * 276.46 : 0;
-                segments.push(
-                  <circle
-                    key={name}
-                    cx="60"
-                    cy="60"
-                    r="44"
-                    className={`donut-segment donut-segment-${index % 4}`}
-                    strokeDasharray={`${length} ${276.46 - length}`}
-                    strokeDashoffset={-segments.reduce(
-                      (sum, segment) => sum + segment.length,
-                      0,
-                    )}
-                  >
-                    <title>
-                      {name}: {value.toLocaleString()} (
-                      {Math.round((value / total) * 100)}%)
-                    </title>
-                  </circle>,
-                );
-                segments.push({ length });
-                return segments;
-              },
-              [] as Array<React.ReactElement | { length: number }>,
-            ).filter((segment): segment is React.ReactElement =>
-              React.isValidElement(segment),
-            )}
+            {donutSegments.map(({ name, value, index, length, offset }) => (
+              <circle
+                key={name}
+                cx="60"
+                cy="60"
+                r="44"
+                className={`donut-segment donut-segment-${index % 4}`}
+                strokeDasharray={`${length} ${276.46 - length}`}
+                strokeDashoffset={-offset}
+              >
+                <title>
+                  {name}: {value.toLocaleString()} (
+                  {total ? Math.round((value / total) * 100) : 0}%)
+                </title>
+              </circle>
+            ))}
             <text x="60" y="58" className="donut-total">
               {total.toLocaleString()}
             </text>
@@ -155,6 +153,105 @@ function Chart({
     </section>
   );
 }
+
+function SellerMonthlyChart({
+  title,
+  values,
+  money = false,
+  unit,
+}: {
+  title: string;
+  values: Map<string, number>;
+  money?: boolean;
+  unit: string;
+}) {
+  const entries = [...values]
+    .filter(([month]) => typeof month === "string")
+    .sort(([a], [b]) => a.localeCompare(b));
+  const max = Math.max(1, ...entries.map(([, value]) => value));
+  const step = Math.ceil(max / 4);
+  const chart = { left: 64, top: 16, width: 628, height: 194 };
+  const slot = entries.length ? chart.width / entries.length : chart.width;
+  const barWidth = Math.min(36, slot * 0.62);
+  const yLabel = (value: number) =>
+    money
+      ? new Intl.NumberFormat("en-MM", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+      : value.toLocaleString("en-MM");
+  return (
+    <section className="panel chart-card seller-monthly-chart">
+      <h3>{title}</h3>
+      {entries.length ? (
+        <>
+          <div className="chart-plot">
+            <svg viewBox="0 0 720 254" role="img" aria-label={`${title}, by month`}>
+              <title>{title}</title>
+              <desc>{unit} per month. Hover over each bar for the exact value.</desc>
+              {[0, 1, 2, 3, 4].map((tick) => {
+                const value = step * (4 - tick);
+                const y = chart.top + (chart.height * tick) / 4;
+                return (
+                  <g key={tick}>
+                    <line x1={chart.left} x2={chart.left + chart.width} y1={y} y2={y} className="chart-grid-line" />
+                    <text x={chart.left - 8} y={y + 4} textAnchor="end" className="seller-chart-axis-value">
+                      {yLabel(value)}
+                    </text>
+                  </g>
+                );
+              })}
+              {entries.map(([month, value], index) => {
+                const height = (value / (step * 4)) * chart.height;
+                const x = chart.left + slot * index + (slot - barWidth) / 2;
+                const y = chart.top + chart.height - height;
+                const label = new Intl.DateTimeFormat("en", {
+                  month: "short",
+                  timeZone: "UTC",
+                }).format(new Date(`${month}-01T00:00:00Z`));
+                return (
+                  <g key={month}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barWidth}
+                      height={Math.max(height, 1)}
+                      rx="4"
+                      className="seller-chart-bar"
+                    >
+                      <title>{`${month}: ${money ? mmk(value) : `${value.toLocaleString()} ${unit}`}`}</title>
+                    </rect>
+                    <text
+                      x={x + barWidth / 2}
+                      y={chart.top + chart.height + 18}
+                      textAnchor="middle"
+                      className="seller-chart-axis-value"
+                    >
+                      {label}
+                    </text>
+                  </g>
+                );
+              })}
+              <text
+                x="15"
+                y={chart.top + chart.height / 2}
+                textAnchor="middle"
+                transform={`rotate(-90 15 ${chart.top + chart.height / 2})`}
+                className="seller-chart-axis-title"
+              >
+                {money ? "Sales amount (MMK)" : "Orders"}
+              </text>
+              <text x={chart.left + chart.width / 2} y="250" textAnchor="middle" className="seller-chart-axis-title">
+                Months
+              </text>
+            </svg>
+          </div>
+          <p className="chart-caption">{unit} by calendar month · hover over a bar for the total</p>
+        </>
+      ) : (
+        <p className="chart-empty">No records yet for this period.</p>
+      )}
+    </section>
+  );
+}
+
 export function dateFilter(value?: string) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
   const date = new Date(value + "T00:00:00Z");
@@ -167,6 +264,65 @@ export async function Analytics({
   shopId?: string;
   since?: Date;
 }) {
+  if (shopId) {
+    type SellerMonth = { month: string; sales: number | bigint; orders: number | bigint };
+    type SellerProduct = { name: string; quantity: number | bigint };
+    const now = new Date();
+    const defaultStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
+    );
+    const start = since ?? defaultStart;
+    const firstMonth = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1),
+    );
+    const currentMonth = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const monthKeys: string[] = [];
+    for (const cursor = new Date(firstMonth); cursor <= currentMonth; cursor.setUTCMonth(cursor.getUTCMonth() + 1)) {
+      monthKeys.push(cursor.toISOString().slice(0, 7));
+    }
+    const [monthly, topProducts] = await Promise.all([
+      db.$queryRaw<SellerMonth[]>(Prisma.sql`
+        SELECT strftime('%Y-%m', "createdAt") AS month,
+          COALESCE(SUM(CASE WHEN "status" = 'DELIVERED' THEN "total" ELSE 0 END), 0) AS sales,
+          COUNT(*) AS orders
+        FROM "Order" WHERE "shopId" = ${shopId}
+        AND "createdAt" >= ${start}
+        GROUP BY strftime('%Y-%m', "createdAt") ORDER BY month
+      `),
+      db.$queryRaw<SellerProduct[]>(Prisma.sql`
+        SELECT i."name", SUM(i."quantity") AS quantity
+        FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId"
+        WHERE o."shopId" = ${shopId} AND o."status" = 'DELIVERED'
+        AND o."createdAt" >= ${start}
+        GROUP BY i."name" ORDER BY quantity DESC LIMIT 10
+      `),
+    ]);
+    const sales = new Map(monthKeys.map((month) => [month, 0]));
+    const orderVolume = new Map(monthKeys.map((month) => [month, 0]));
+    const products = new Map<string, number>();
+    for (const row of monthly) {
+      sales.set(row.month, Number(row.sales));
+      orderVolume.set(row.month, Number(row.orders));
+    }
+    for (const row of topProducts) products.set(row.name, Number(row.quantity));
+    return (
+      <section className="seller-analytics">
+        <div className="section-head seller-analytics-heading">
+          <div>
+            <span className="eyebrow">Store analytics</span>
+            <h2>Sales performance</h2>
+          </div>
+        </div>
+        <div className="seller-chart-grid">
+          <SellerMonthlyChart title="Monthly sales" values={sales} money unit="Delivered sales" />
+          <SellerMonthlyChart title="Monthly order volume" values={orderVolume} unit="Orders" />
+          <Chart title="Top selling products" values={products} kind="bar" />
+        </div>
+      </section>
+    );
+  }
   const orderFilters = Prisma.sql`
     ${shopId ? Prisma.sql`AND o."shopId" = ${shopId}` : Prisma.empty}
     ${since ? Prisma.sql`AND o."createdAt" >= ${since}` : Prisma.empty}
@@ -322,10 +478,6 @@ export async function Analytics({
   return (
     <section className="stack">
       <h2>{shopId ? "Shop performance" : "Platform analytics"}</h2>
-      <p>
-        Sales show delivered order value by order date in UTC. Cash collection
-        is tracked outside HeriTrip.
-      </p>
       <form className="filters">
         <label>
           Orders since
@@ -337,55 +489,62 @@ export async function Analytics({
         </label>
         <button className="button">Apply dates</button>
       </form>
-      <div className="grid cards">
-        {metrics.map(([label, value]) => (
-          <div className="panel" key={label}>
-            <small>{label}</small>
-            <h3>{value}</h3>
-          </div>
-        ))}
-      </div>
-      <div className="grid two">
+      {!shopId && (
+        <div className="grid cards analytics-metrics">
+          {metrics.map(([label, value]) => (
+            <div className="panel" key={label}>
+              <small>{label}</small>
+              <h3>{value}</h3>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="grid two analytics-chart-grid">
         <Chart
           title="Monthly delivered sales"
           values={monthly}
           money
           kind="line"
         />
-        <Chart title="Monthly order volume" values={trend} />
-        {!shopId && (
-          <Chart title="Top shops by delivered sales" values={topShops} money />
-        )}
-        <Chart title="Orders by status" values={statuses} kind="donut" />
-        <Chart
-          title="Best-selling products · units"
-          values={new Map([...sold].sort((a, b) => b[1] - a[1]).slice(0, 10))}
-        />
-        {shopId ? (
-          <Chart title="Daily delivered sales" values={daily} money />
-        ) : (
-          <>
-            <Chart title="Sales by shop region" values={regions} money />
-            <Chart title="Tourist registrations" values={touristMonths} />
-            <Chart title="Seller account registrations" values={sellerMonths} />
-            <Chart title="Most saved destinations" values={favorites} />
-          </>
-        )}
+        <Chart title="Monthly order volume" values={trend} kind="bar" />
+        {!shopId && <Chart title="Most saved destinations" values={favorites} kind="bar" />}
       </div>
-      <section className="panel">
-        <h3>{shopId ? "Recent sales and orders" : "Recent orders"}</h3>
-        {orders.length === 0 && <p>No orders in this period.</p>}
-        {orders.map((o) => (
-          <div className="line row spread" key={o.id}>
-            <a href={(shopId ? "/seller" : "/admin") + "/orders/" + o.id}>
-              <b>{o.id.slice(-8).toUpperCase()}</b>
-              <br />
-              {shopId ? o.recipient : o.shop.name}
-            </a>
-            <span>{o.status} · {mmk(o.total)}</span>
-          </div>
-        ))}
-      </section>
+      {shopId && (
+        <section className="panel">
+          <h3>Recent sales and orders</h3>
+          {orders.length === 0 && <p>No orders in this period.</p>}
+          {!!orders.length && (
+            <div className="table-scroll recent-orders-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((order) => (
+                    <tr key={order.id}>
+                      <td>
+                        <a href={"/seller/orders/" + order.id}>
+                          {order.id.slice(-8).toUpperCase()}
+                        </a>
+                      </td>
+                      <td>{order.recipient}</td>
+                      <td>{order.createdAt.toISOString().slice(0, 10)}</td>
+                      <td>{mmk(order.total)}</td>
+                      <td>{order.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </section>
   );
 }

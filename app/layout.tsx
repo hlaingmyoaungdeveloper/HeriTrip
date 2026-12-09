@@ -57,7 +57,6 @@ export default async function Layout({
             {children}
           </main>
           <ToastHost />
-          {user?.role !== "SELLER" && user?.role !== "ADMIN" && (
           <footer>
             <div className="wrap row spread">
               <Brand />
@@ -68,7 +67,6 @@ export default async function Layout({
               </nav>
             </div>
           </footer>
-          )}
         </CartSelectionProvider>
       </body>
     </html>

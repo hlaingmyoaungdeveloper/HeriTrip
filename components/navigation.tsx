@@ -36,6 +36,7 @@ export function Navigation({
     window.addEventListener("cart-count-change", change);
     return () => window.removeEventListener("cart-count-change", change);
   }, []);
+  useEffect(() => setCartCount(initialCartCount), [initialCartCount]);
   if (
     (role === "SELLER" && path.startsWith("/seller")) ||
     (role === "ADMIN" && path.startsWith("/admin"))
@@ -79,9 +80,17 @@ export function Navigation({
           >
             <Bookmark size={19} />
           </Link>
-          <Link href="/cart" className="icon-link" aria-label="Shopping cart">
+          <Link
+            href="/cart"
+            className="icon-link"
+            aria-label={`Shopping cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : ""}`}
+          >
             <ShoppingBag size={19} />
-            {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
+            {cartCount > 0 && (
+              <span className="cart-count" aria-hidden="true">
+                {cartCount}
+              </span>
+            )}
           </Link>
           <Link
             href={name ? "/profile" : "/sign-in"}

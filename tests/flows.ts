@@ -2,7 +2,7 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, unlink } from "node:fs/promises";
+import { mkdir, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 import {
   chromium,
@@ -24,6 +24,7 @@ if (
   throw Error("Use a local HeriTrip demo or test instance.");
 const tag = randomUUID().slice(0, 8),
   password = "Travel-" + randomUUID();
+const verificationDir = path.join(".local", "verification", "flow-" + tag);
 const email = (label: string) => "flow-" + tag + "-" + label + "@haritrip.test";
 const emails = ["buyer", "applicant", "second", "seller-ui"].map(email);
 const itemName = "Lacquerware bowl " + tag,
@@ -74,7 +75,7 @@ async function formLogin(
   await page.goto(base + route);
   if (route === "/register")
     await page.getByLabel("Your name").fill("Heritage Visitor");
-  await page.getByLabel("Email", { exact: true }).fill(user);
+  await page.getByLabel("Email address", { exact: true }).fill(user);
   await page.locator('input[name="password"]').fill(pass);
   if (route === "/register")
     await page.getByLabel("Confirm password").fill(pass);
@@ -138,7 +139,7 @@ async function run() {
     await sellerSignup.goto(base + "/register");
     await sellerSignup.getByLabel("Account type").selectOption("seller");
     await sellerSignup.getByLabel("Owner name").fill("Flow seller");
-    await sellerSignup.getByLabel("Email", { exact: true }).fill(emails[3]);
+    await sellerSignup.getByLabel("Email address", { exact: true }).fill(emails[3]);
     await sellerSignup.locator('input[name="password"]').fill(password);
     await sellerSignup.getByLabel("Confirm password").fill(password);
     await sellerSignup.getByLabel("Region").fill("Mandalay");
@@ -188,7 +189,7 @@ async function run() {
     await page.goto(base + "/saved");
     await expect(page.getByRole("heading", { name: "Bagan" })).toBeVisible();
     log("registration, sign-in, search, destination and persistent favorite");
-    await mkdir(".local/verification", { recursive: true });
+    await mkdir(verificationDir, { recursive: true });
     const adminView = await admin.newPage(),
       sellerView = await weaver.newPage();
     await formLogin(
@@ -211,11 +212,57 @@ async function run() {
     await expect(
       sellerView.getByRole("heading", { name: "Shop performance" }),
     ).toBeVisible();
+    await expect(
+      sellerView.getByRole("img", { name: "Monthly delivered sales" }),
+    ).toBeVisible();
+    await expect(
+      sellerView.getByRole("img", { name: "Orders by status" }),
+    ).toBeVisible();
+    await expect(
+      adminView.getByRole("heading", { name: "Recent Orders" }),
+    ).toBeVisible();
+    await expect(
+      adminView.getByRole("heading", { name: "Recent Registrations" }),
+    ).toBeVisible();
+    await expect(adminView.locator(".admin-global-search")).toHaveCount(0);
+    await expect(
+      adminView.getByRole("heading", { name: "Platform analytics" }),
+    ).toHaveCount(0);
+    await expect(
+      adminView.getByText(/Sales show delivered order value/),
+    ).toHaveCount(0);
+    await adminView.goto(base + "/admin/analytics");
+    await expect(
+      adminView.getByRole("heading", { name: "Recent orders" }),
+    ).toHaveCount(0);
+    await expect(
+      adminView.getByRole("img", { name: "Monthly delivered sales" }),
+    ).toBeVisible();
+    await adminView.goto(base + "/admin/applications");
+    await expect(adminView.locator(".admin-global-search")).toHaveCount(0);
+    await expect(
+      adminView.getByRole("heading", { name: "Seller applications" }),
+    ).toBeVisible();
+    await adminView.goto(base + "/admin/accounts?view=tourists");
+    await expect(
+      adminView.locator(".admin-data-table thead").getByText("No."),
+    ).toBeVisible();
+    await expect(
+      adminView
+        .locator(".admin-data-table tbody tr")
+        .first()
+        .locator("td")
+        .first(),
+    ).toHaveText("1");
+    await expect(
+      adminView.locator(".admin-pagination-controls"),
+    ).not.toContainText("0");
+    await adminView.goto(base + "/admin/dashboard");
     await adminView.screenshot({
-      path: ".local/verification/admin-dashboard.png",
+      path: path.join(verificationDir, "admin-dashboard.png"),
     });
     await sellerView.screenshot({
-      path: ".local/verification/seller-dashboard.png",
+      path: path.join(verificationDir, "seller-dashboard.png"),
     });
     for (const [viewer, url] of [
       [page, "/admin/dashboard"],
@@ -455,6 +502,7 @@ async function run() {
     await page.getByLabel("Availability").selectOption("yes");
     await page.locator('select[name="sort"]').selectOption("cheap");
     await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\/marketplace\?.*searchApplied=1/);
     await expect(page.getByRole("heading", { name: itemName })).toBeVisible();
     await expect(page.getByRole("heading", { name: secondName })).toHaveCount(
       0,
@@ -465,22 +513,32 @@ async function run() {
     await page.getByRole("searchbox").fill(itemName);
     await page.getByRole("button", { name: "Search" }).click();
     await page
-      .getByRole("link")
-      .filter({ has: page.getByRole("heading", { name: itemName }) })
+      .locator(".product-card")
+      .filter({ hasText: itemName })
+      .getByRole("link", { name: itemName, exact: true })
       .click();
+    await expect(page).toHaveURL(base + "/marketplace/" + p.id);
+    await expect(page.getByRole("complementary")).toHaveCount(0);
     await page.getByRole("button", { name: "Add to cart" }).click();
     await expect(page.getByRole("complementary")).toContainText(itemName);
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(
+      page.getByRole("link", { name: "Shopping cart, 1 item" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Keep cart" }).click();
     await page.getByRole("link", { name: "Shopping cart" }).click();
-    await expect(page.getByRole("heading", { name: "Your cart" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shopping cart" })).toBeVisible();
+    await expect(page.getByText(itemName, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(page.getByText("Your cart is empty")).toBeVisible();
     await page.getByRole("link", { name: "Marketplace", exact: true }).click();
     await page.getByRole("searchbox").fill(itemName);
     await page.getByRole("button", { name: "Search" }).click();
     await page
-      .getByRole("link")
-      .filter({ has: page.getByRole("heading", { name: itemName }) })
+      .locator(".product-card")
+      .filter({ hasText: itemName })
+      .getByRole("link", { name: itemName, exact: true })
       .click();
+    await expect(page).toHaveURL(base + "/marketplace/" + p.id);
     await page.getByRole("button", { name: "Add to cart" }).click();
     await page.getByRole("button", { name: "Increase quantity" }).click();
     await page.getByRole("link", { name: "Marketplace", exact: true }).click();
@@ -493,6 +551,9 @@ async function run() {
     await expect(pendingPanel).toContainText(itemName);
     await expect(pendingPanel).toContainText(secondName);
     await expect(pendingPanel.locator(".drawer-product")).toHaveCount(2);
+    await expect(
+      page.getByRole("link", { name: "Shopping cart, 3 items" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Confirm & checkout" }).click();
     await page.waitForURL(base + "/checkout");
     await expect(page.getByText(itemName, { exact: true })).toBeVisible();
@@ -502,9 +563,20 @@ async function run() {
     const secondCard = page.locator(".product-card").filter({ hasText: secondName });
     await secondCard.getByRole("button", { name: "Add to cart" }).click();
     await secondCard.getByRole("button", { name: "Add to cart" }).click();
-    await expect(page.getByRole("complementary").locator(".drawer-product")).toHaveCount(1);
-    await expect(page.getByRole("complementary")).toContainText("2 items");
-    await page.getByRole("button", { name: "Cancel" }).click();
+    const drawer = page.getByRole("complementary");
+    await expect(drawer.locator(".drawer-product")).toHaveCount(2);
+    await expect(drawer).toContainText("5 items");
+    const secondDrawerProduct = drawer
+      .locator(".drawer-product")
+      .filter({ hasText: secondName });
+    await secondDrawerProduct
+      .getByRole("button", { name: "Decrease quantity" })
+      .click();
+    await secondDrawerProduct
+      .getByRole("button", { name: "Decrease quantity" })
+      .click();
+    await expect(drawer).toContainText("3 items");
+    await page.getByRole("button", { name: "Keep cart" }).click();
     await page.getByRole("link", { name: "Shopping cart" }).click();
     await expect(
       page.getByText("78,000 MMK", { exact: true }).first(),
@@ -516,6 +588,7 @@ async function run() {
       .fill("Demo delivery address, Mandalay");
     await page.getByRole("button", { name: "Place order" }).click();
     await page.waitForURL("**/order-confirmation/**");
+    await expect(page.locator(".cart-count")).toHaveCount(0);
     await expect(
       page.getByText("62,000 MMK", { exact: true }).first(),
     ).toBeVisible();
@@ -529,6 +602,8 @@ async function run() {
     assert.equal(orders.length, 2);
     const order = orders.find((o) => o.shopId === p.shopId)!,
       other = orders.find((o) => o.shopId !== p.shopId)!;
+    await api(admin, "admin/delete-product", { id: p.id }, 409);
+    assert.ok(await db.product.findUnique({ where: { id: p.id } }));
     await api(
       seller,
       "seller/order",
@@ -710,15 +785,14 @@ async function run() {
         .status,
       "PUBLISHED",
     );
-    await adminView.goto(base + "/admin/reviews");
-    await expect(
-      adminView.getByText("Please revise the source.", { exact: true }).first(),
-    ).toBeVisible();
     await api(admin, "admin/delete-destination", { id: place.id });
     const ap = await admin.newPage();
     await ap.goto(base + "/admin");
     await expect(
-      ap.getByRole("heading", { name: "Platform analytics" }),
+      ap.getByRole("heading", { name: "Recent Orders" }),
+    ).toBeVisible();
+    await expect(
+      ap.getByRole("heading", { name: "Recent Registrations" }),
     ).toBeVisible();
     assert.ok(
       await db.inventoryEvent.count({ where: { productId: p.id, stock: 0 } }),
@@ -731,6 +805,46 @@ async function run() {
         exact: false,
       }),
     ).toBeVisible();
+    await expect(
+      ap.locator(".admin-data-table thead").getByText("No."),
+    ).toBeVisible();
+    await expect(
+      ap
+        .locator(".admin-data-table tbody tr")
+        .first()
+        .locator("td")
+        .first(),
+    ).toHaveText("1");
+    const orderCardsHref = await ap
+      .getByRole("link", { name: "Card View" })
+      .getAttribute("href");
+    assert.ok(orderCardsHref);
+    const orderCardsUrl = new URL(orderCardsHref, base);
+    assert.equal(orderCardsUrl.searchParams.get("shop"), p.shopId);
+    assert.equal(orderCardsUrl.searchParams.get("status"), "CONFIRMED");
+    await ap.goto(
+      base +
+        "/admin/listings?view=cards&q=" +
+        encodeURIComponent(itemName) +
+        "&status=APPROVED&sort=name",
+    );
+    await expect(ap.locator(".admin-product-card")).toHaveCount(1);
+    await expect(ap.getByRole("heading", { name: itemName })).toBeVisible();
+    await expect(
+      ap.getByRole("link", { name: "Card View" }),
+    ).toHaveText("Card View");
+    const tableViewHref = await ap
+      .getByRole("link", { name: "Table View" })
+      .getAttribute("href");
+    assert.ok(tableViewHref);
+    const tableViewUrl = new URL(tableViewHref, base);
+    assert.equal(tableViewUrl.searchParams.get("q"), itemName);
+    assert.equal(tableViewUrl.searchParams.get("status"), "APPROVED");
+    assert.equal(tableViewUrl.searchParams.get("sort"), "name");
+    await ap.goto(tableViewHref);
+    await expect(
+      ap.locator(".admin-data-table tbody tr").first().locator("td").first(),
+    ).toHaveText("1");
     await login(seller, emails[1], password);
     for (const status of ["PROCESSING", "SHIPPED", "DELIVERED"])
       await api(seller, "seller/order", { id: order.id, status });
@@ -761,7 +875,10 @@ async function run() {
       path: ".local/verification/seller-dashboard.png",
     });
     await ap.goto(base + "/admin/dashboard");
-    await expect(ap.getByText("Top shops by delivered sales")).toBeVisible();
+    await expect(ap.getByRole("heading", { name: "Recent Orders" })).toBeVisible();
+    await expect(
+      ap.getByRole("heading", { name: "Recent Registrations" }),
+    ).toBeVisible();
     await ap.screenshot({ path: ".local/verification/admin-dashboard.png" });
     for (const v of [sellerSalesPage, ap]) {
       await v.setViewportSize({ width: 390, height: 844 });
@@ -800,7 +917,7 @@ async function run() {
     log(
       "guide session history, unavailable demo questions and bidirectional Burmese translation",
     );
-    await mkdir(".local/verification", { recursive: true });
+    await mkdir(verificationDir, { recursive: true });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const route of [
@@ -811,6 +928,8 @@ async function run() {
         "/guide",
         "/translation",
         "/profile",
+        "/sign-in",
+        "/register",
       ]) {
         await page.goto(base + route);
         assert.equal(
@@ -820,6 +939,55 @@ async function run() {
           true,
           route + " overflows at " + width,
         );
+      }
+      for (const [dashboard, route] of [
+        [adminView, "/admin/dashboard"],
+        [sellerView, "/seller/dashboard"],
+      ] as const) {
+        await dashboard.setViewportSize({ width, height: 900 });
+        await dashboard.goto(base + route);
+        await dashboard
+          .getByRole("heading", {
+            name:
+              route === "/admin/dashboard"
+                ? "Platform overview"
+                : "Shop performance",
+          })
+          .waitFor();
+        assert.equal(
+          await dashboard.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          true,
+          route + " overflows at " + width,
+        );
+        await expect(dashboard.locator(".mast")).toHaveCount(0);
+        await expect(dashboard.locator(".work-area aside")).toBeVisible();
+        if (route === "/admin/dashboard") {
+          const columns = await dashboard
+            .locator(".dashboard-stats")
+            .evaluate((element) =>
+              getComputedStyle(element).gridTemplateColumns.split(" ").length,
+            );
+          assert.equal(columns, width === 1440 ? 4 : 2);
+          const ordersPanel = await dashboard
+            .locator(".admin-activity-panel")
+            .nth(0)
+            .boundingBox();
+          const registrationsPanel = await dashboard
+            .locator(".admin-activity-panel")
+            .nth(1)
+            .boundingBox();
+          assert.ok(ordersPanel && registrationsPanel);
+          assert.equal(
+            width === 390
+              ? registrationsPanel.y > ordersPanel.y
+              : Math.abs(registrationsPanel.y - ordersPanel.y) < 1 &&
+                ordersPanel.x < registrationsPanel.x,
+            true,
+            "Recent activity panels have the expected responsive order",
+          );
+        }
       }
       await page.goto(base + "/");
       await page.keyboard.press("Tab");
@@ -834,7 +1002,7 @@ async function run() {
         await page.getByLabel("Close navigation").click();
       }
       await page.screenshot({
-        path: ".local/verification/home-" + width + ".png",
+        path: path.join(verificationDir, "home-" + width + ".png"),
       });
     }
     await page.goto(base + "/explore?q=unmatched-" + tag);
@@ -925,6 +1093,7 @@ async function run() {
             path.basename(file),
           ),
         ).catch(() => {});
+    await rm(verificationDir, { recursive: true, force: true });
   }
 }
 run()

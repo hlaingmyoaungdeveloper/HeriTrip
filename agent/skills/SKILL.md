@@ -1,4 +1,4 @@
----
+<!-- ---
 name: heritrip-ui-ux
 description: Professional UI/UX design system for HeriTrip. Use whenever creating, redesigning, reviewing, implementing or improving Tourist, Seller and Admin interfaces, dashboards, authentication pages, marketplace, cart, forms, tables and analytics.
 ---
@@ -815,4 +815,4 @@ Every HeriTrip interface must follow this visual identity:
 
 The final result must feel like one cohesive product, not a collection of unrelated templates.
 
-Deliver real, working, production-quality UI/UX rather than static mockups.
+Deliver real, working, production-quality UI/UX rather than static mockups. -->

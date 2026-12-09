@@ -5,13 +5,11 @@ import { readCart, cartQuote, available } from "@/lib/orders";
 import { Intro, Empty } from "@/components/catalog";
 import { CartView } from "@/components/cart-view";
 import { Action, Field } from "@/components/forms";
-import { BackButton } from "@/components/back-button";
 export default async function Checkout() {
   const u = await pageUser("/checkout"),
     rows = await readCart(u.id);
   return (
     <section className="wrap page stack">
-      <BackButton fallback="/cart" />
       <Intro title="Checkout">
         Pay cash on delivery. Each shop fulfills its own order.
       </Intro>

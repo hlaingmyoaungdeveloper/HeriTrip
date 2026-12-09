@@ -101,6 +101,39 @@ export async function sellerAction(action: string, raw: unknown) {
 }
 export async function adminAction(action: string, raw: unknown) {
   const admin = await requireUser("ADMIN");
+  if (action === "category") {
+    const data = z
+      .object({
+        id: identifier.optional(),
+        name: z.string().trim().min(1).max(160),
+        description: z.string().trim().max(1000).optional(),
+        image: z.string().max(1800).optional(),
+      })
+      .parse(raw);
+    if (data.id) {
+      await db.category.update({
+        where: { id: data.id },
+        data: { name: data.name, description: data.description || "", image: data.image || null },
+      });
+    } else {
+      await db.category.create({
+        data: { name: data.name, description: data.description || "", image: data.image || null },
+      });
+    }
+    return;
+  }
+  if (action === "delete-product") {
+    const { id } = z.object({ id: identifier }).parse(raw);
+    const removed = await db.product.deleteMany({
+      where: { id, items: { none: {} }, cart: { none: {} } },
+    });
+    if (!removed.count)
+      throw new Problem(
+        409,
+        "Product unavailable or in a cart or order. Archive the listing to end sales.",
+      );
+    return;
+  }
   if (action === "archive-listing" || action === "delete-destination") {
     const { id } = z.object({ id: identifier }).parse(raw);
     if (action === "archive-listing")
@@ -135,19 +168,6 @@ export async function adminAction(action: string, raw: unknown) {
       .parse(raw);
     const { id, ...fields } = data;
     await db.product.update({ where: { id }, data: fields });
-    return;
-  }
-  if (action === "category") {
-    const { oldName, name } = z
-      .object({
-        oldName: z.string().min(1),
-        name: z.string().trim().min(1).max(160),
-      })
-      .parse(raw);
-    await db.destination.updateMany({
-      where: { category: oldName },
-      data: { category: name },
-    });
     return;
   }
   if (action === "destination") {

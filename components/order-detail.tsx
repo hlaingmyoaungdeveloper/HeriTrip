@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { transitions } from "@/lib/orders";
@@ -43,9 +42,6 @@ export async function OrderDetail({
   const next = transitions[o.status];
   return (
     <article className="wrap page narrow stack">
-      <Link href={path} className="text-link">
-        Back to orders
-      </Link>
       <Intro kicker={o.shop.name} title={"Order " + id.slice(-8).toUpperCase()}>
         <span className="order-intro-status"><StatusBadge status={o.status} /> · Cash on delivery</span>
       </Intro>
@@ -105,6 +101,7 @@ export async function OrderDetail({
           label="Cancel order"
           confirmation="Cancel this order and restore its stock?"
           data={{ id }}
+          toastSuccess
         />
       )}
       {mode === "buyer" && next.includes("CANCELLED") && (

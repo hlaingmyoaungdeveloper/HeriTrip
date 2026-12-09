@@ -7,19 +7,22 @@ export function Moderate({
   kind: "application" | "listing" | "heritage";
 }) {
   return (
-    <div className="stack">
+    <div className="admin-moderation-actions">
       <Action
         path={"admin/" + kind}
         data={{ id, status: "APPROVED" }}
         label="Approve"
+        toastSuccess
       />
       <details>
-        <summary>Reject with feedback</summary>
+        <summary className="button secondary">Reject</summary>
         <Action
           path={"admin/" + kind}
           data={{ id, status: "REJECTED" }}
           label="Reject"
           quiet
+          confirmation="Reject this submission?"
+          toastSuccess
         >
           <Field type="textarea" name="feedback" label="Reason for rejection" />
         </Action>

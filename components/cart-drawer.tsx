@@ -185,7 +185,7 @@ export function CartDrawer({
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            Keep cart
           </button>
         </footer>
       </aside>

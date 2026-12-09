@@ -9,6 +9,8 @@ export type OrderSummary = {
   total: { toString(): string };
   createdAt: Date;
   shop: { name: string };
+  user?: { name: string };
+  recipient?: string;
   items?: Array<{
     id: string;
     name: string;

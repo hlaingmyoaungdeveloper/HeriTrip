@@ -8,6 +8,7 @@ export function DestinationForm({ place: p }: { place?: Destination }) {
       path="admin/destination"
       label="Save destination"
       data={p ? { id: p.id } : {}}
+      toastSuccess
     >
       <div className="grid two">
         <Field name="name" label="Destination name" value={p?.name} />

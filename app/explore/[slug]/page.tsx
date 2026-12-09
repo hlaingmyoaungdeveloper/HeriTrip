@@ -27,9 +27,6 @@ export default async function Destination({
     }));
   return (
     <article className="wrap page">
-      <Link className="text-link" href="/explore">
-        All destinations
-      </Link>
       <Intro
         kicker={place.region + " Region · " + place.category}
         title={place.name}

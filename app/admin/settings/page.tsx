@@ -6,7 +6,12 @@ export default async function Settings() {
     <section className="wrap page stack">
       <h1>Account settings</h1>
       <p>{u.email}</p>
-      <Action path="profile" label="Save settings" className="panel form">
+      <Action
+        path="profile"
+        label="Save settings"
+        className="panel form"
+        toastSuccess
+      >
         <Field name="name" label="Display name" value={u.name} />
       </Action>
     </section>
