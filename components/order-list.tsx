@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
 import { Empty } from "./catalog";
-import { mmk } from "@/lib/catalog";
+import { Money } from "./currency-provider";
 import { StatusBadge } from "./status-badge";
 export type OrderSummary = {
   id: string;
@@ -57,7 +57,7 @@ export function OrderList({
               {o.createdAt.toISOString().slice(0, 10)}
             </small>
           </div>
-          <b>{mmk(o.total)}</b>
+          <b><Money amount={o.total} /></b>
           <StatusBadge status={o.status} />
         </Link>
       ))}

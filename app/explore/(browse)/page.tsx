@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { places, param, type Query } from "@/lib/catalog";
 import { PlaceCard, Intro, Empty } from "@/components/catalog";
 import { Filters } from "@/components/search";
+import { Text } from "@/components/language-provider";
 export default async function Explore({
   searchParams,
 }: {
@@ -30,8 +31,8 @@ export default async function Explore({
   };
   return (
     <section className="wrap page">
-      <Intro kicker="Heritage atlas" title="Explore Myanmar">
-        Discover the histories and living traditions of Myanmar’s sacred places.
+      <Intro kicker={<Text id="explore.kicker" />} title={<Text id="explore.title" />}>
+        <Text id="explore.description" />
       </Intro>
       <Filters
         action="/explore"
@@ -48,21 +49,21 @@ export default async function Explore({
         </div>
       ) : (
         <Empty>
-          No destinations match your search. Try another name or region.
+          <Text id="explore.empty" />
         </Empty>
       )}
       <nav className="pagination" aria-label="Destination pages">
         {result.page > 1 && (
           <Link className="text-link" href={href(result.page - 1)}>
-            Previous
+            <Text id="common.previous" />
           </Link>
         )}
         <small>
-          Page {result.page} of {result.pages}
+          <Text id="common.page" /> {result.page} <Text id="common.of" /> {result.pages}
         </small>
         {result.page < result.pages && (
           <Link className="text-link" href={href(result.page + 1)}>
-            Next
+            <Text id="common.next" />
           </Link>
         )}
       </nav>

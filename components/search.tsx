@@ -1,5 +1,8 @@
+"use client";
+
 import { param, type Query } from "@/lib/catalog";
 import { SearchBar } from "./search-bar";
+import { useLanguage } from "./language-provider";
 export function Filters({
   children,
   query,
@@ -17,6 +20,7 @@ export function Filters({
 }) {
   const market = action === "/marketplace";
   const showClear = param(query, "searchApplied") === "1";
+  const { t } = useLanguage();
   return (
     <SearchBar
       key={JSON.stringify(query)}
@@ -27,9 +31,9 @@ export function Filters({
     >
       {regions && (
         <label>
-          Region
+          {t("search.region")}
           <select name="region" defaultValue={param(query, "region")}>
-            <option value="">All regions</option>
+            <option value="">{t("search.allRegions")}</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}
@@ -37,9 +41,9 @@ export function Filters({
         </label>
       )}
       <label>
-        Category
+        {t("search.category")}
         <select name="category" defaultValue={param(query, "category")}>
-          <option value="">All categories</option>
+          <option value="">{t("search.allCategories")}</option>
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -48,9 +52,9 @@ export function Filters({
       {children}
       {market && (
         <label>
-          Sort
+          {t("search.sort")}
           <select name="sort" defaultValue={param(query, "sort")}>
-            <option value="">Recommended</option>
+            <option value="">{t("search.recommended")}</option>
             <option value="name">Name A–Z</option>
             <option value="reverse">Name Z–A</option>
             <option value="cheap">Price low to high</option>

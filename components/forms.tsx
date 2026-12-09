@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
 import { LogoutModal } from "./logout-modal";
 import { notifyCartState } from "@/lib/cart-events";
+import { useLanguage } from "./language-provider";
 
 export async function post(path: string, data: unknown) {
   const r = await fetch("/api/" + path, {
@@ -37,6 +38,7 @@ export function Action({
   confirmation,
   toastSuccess = false,
   cancelLabel,
+  cancelHref,
   onCancel,
 }: {
   path: string;
@@ -51,6 +53,7 @@ export function Action({
   confirmation?: string;
   toastSuccess?: boolean;
   cancelLabel?: string;
+  cancelHref?: string;
   onCancel?: () => void;
 }) {
   const router = useRouter(),
@@ -108,21 +111,27 @@ export function Action({
       {children}
       {cancelLabel ? (
         <div className="form-actions">
-          <button
-            type="button"
-            className="button secondary"
-            disabled={busy}
-            onClick={(event) => {
-              const form = event.currentTarget.form;
-              form?.reset();
-              onCancel?.();
-              const details = form?.closest("details");
-              details?.removeAttribute("open");
-              details?.querySelector("summary")?.focus();
-            }}
-          >
-            {cancelLabel}
-          </button>
+          {cancelHref ? (
+            <Link className="button secondary" href={cancelHref}>
+              {cancelLabel}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={(event) => {
+                const form = event.currentTarget.form;
+                form?.reset();
+                onCancel?.();
+                const details = form?.closest("details");
+                details?.removeAttribute("open");
+                details?.querySelector("summary")?.focus();
+              }}
+            >
+              {cancelLabel}
+            </button>
+          )}
           <button
             type="submit"
             disabled={busy || disabled}
@@ -221,6 +230,7 @@ export function AuthForm({
   const [password, setPassword] = useState("");
   const [accountType, setType] = useState("tourist");
   const router = useRouter();
+  const { t } = useLanguage();
   const submissionLock = useRef(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -260,31 +270,31 @@ export function AuthForm({
       {register && (
         <>
           <label>
-            Account type
+            {t("auth.accountType")}
             <select
               name="accountType"
               value={accountType}
               onChange={(e) => setType(e.target.value)}
             >
-              <option value="tourist">Tourist</option>
-              <option value="seller">Seller application</option>
+              <option value="tourist">{t("auth.tourist")}</option>
+              <option value="seller">{t("auth.sellerApplication")}</option>
             </select>
           </label>
           <Field
             name="name"
-            label={accountType === "seller" ? "Owner name" : "Your name"}
+            label={accountType === "seller" ? t("auth.ownerName") : t("auth.yourName")}
           />
         </>
       )}
       <label>
-        Email address
+        {t("auth.email")}
         <span className="auth-input">
           <Mail size={18} aria-hidden="true" />
           <input autoComplete="email" name="email" type="email" required />
         </span>
       </label>
       <label>
-        Password
+        {t("auth.password")}
         <span className="auth-input">
           <LockKeyhole size={18} aria-hidden="true" />
           <input
@@ -301,7 +311,7 @@ export function AuthForm({
             type="button"
             className="password-toggle"
             onClick={() => setShowPassword((current) => !current)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
           >
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
@@ -320,7 +330,7 @@ export function AuthForm({
       </label>
       {register && (
         <label>
-          Confirm password
+          {t("auth.confirmPassword")}
           <span className="auth-input">
             <LockKeyhole size={18} aria-hidden="true" />
             <input
@@ -334,7 +344,7 @@ export function AuthForm({
       )}
 
       {register && accountType === "seller" && (
-        <fieldset className="auth-shop"><legend>Shop details</legend>
+        <fieldset className="auth-shop"><legend>{t("auth.shopDetails")}</legend>
           <Field name="region" label="Region" />
           <Field name="phone" label="Phone" type="tel" />
           <Field name="shopName" label="Shop name" />
@@ -354,13 +364,13 @@ export function AuthForm({
         aria-label={
           busy
             ? register
-              ? "Creating account"
-              : "Signing in"
+              ? t("auth.creatingAccount")
+              : t("auth.signingIn")
             : undefined
         }
       >
         {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
-        {register ? "Create account" : "Sign in"}
+        {register ? t("auth.createAccount") : t("nav.signIn")}
       </button>
       <Link
         className="text-link"
@@ -371,8 +381,8 @@ export function AuthForm({
         }
       >
         {register
-          ? "Already have an account? Sign in"
-          : "Create a HeriTrip account"}
+          ? t("auth.haveAccount")
+          : t("auth.createHeriTrip")}
       </Link>
     </form>
   );

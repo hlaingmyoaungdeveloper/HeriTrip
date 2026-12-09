@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Moderate } from "@/components/moderate";
-import { mmk } from "@/lib/catalog";
+import { Money } from "@/components/currency-provider";
 export default async function Details({
   params,
 }: {
@@ -44,7 +44,7 @@ export default async function Details({
           <h3>Products</h3>
           {u.shop.products.map((p) => (
             <p key={p.id}>
-              {p.name} · {mmk(p.price)} · {p.stock} in stock
+              {p.name} · <Money amount={p.price} /> · {p.stock} in stock
             </p>
           ))}
         </article>
@@ -61,7 +61,7 @@ export default async function Details({
             {orders.map((o) => (
               <p key={o.id}>
                 <Link href={"/admin/orders/" + o.id}>
-                  {o.id} · {o.status} · {mmk(o.total)}
+                  {o.id} · {o.status} · <Money amount={o.total} />
                 </Link>
               </p>
             ))}

@@ -1,5 +1,5 @@
 import { type CartRows, available } from "@/lib/orders";
-import { mmk } from "@/lib/catalog";
+import { Money } from "@/components/currency-provider";
 import Link from "next/link";
 import { Action, Field } from "@/components/forms";
 export function CartView({
@@ -29,10 +29,10 @@ export function CartView({
                 >
                   {r.product.name}
                 </Link>
-                <b>{mmk(r.quantity * r.product.price)}</b>
+                <b><Money amount={r.quantity * r.product.price} /></b>
               </div>
               <p>
-                {mmk(r.product.price)} × {r.quantity}
+                <Money amount={r.product.price} /> × {r.quantity}
                 {!available(r) && " · Unavailable in this quantity"}
               </p>
               {edit && (
@@ -67,14 +67,14 @@ export function CartView({
           <div className="row spread line">
             <span>Shop subtotal</span>
             <b>
-              {mmk(items.reduce((n, r) => n + r.quantity * r.product.price, 0))}
+              <Money amount={items.reduce((n, r) => n + r.quantity * r.product.price, 0)} />
             </b>
           </div>
         </section>
       ))}
       <p className="total row spread">
         <b>Order total</b>
-        <b>{mmk(rows.reduce((n, r) => n + r.quantity * r.product.price, 0))}</b>
+        <b><Money amount={rows.reduce((n, r) => n + r.quantity * r.product.price, 0)} /></b>
       </p>
     </div>
   );

@@ -19,7 +19,13 @@ export default async function Shop({
       },
     });
   if (!shop) notFound();
-  const viewer = await currentUser();
+  const [viewer, products] = await Promise.all([
+    currentUser(),
+    db.product.findMany({
+      where: { ...liveProduct, shopId: id },
+      include: { origin: { select: { name: true, status: true } } },
+    }),
+  ]);
   const savedIds = viewer
     ? new Set(
         (
@@ -30,10 +36,6 @@ export default async function Shop({
         ).map((row) => row.productId),
       )
     : new Set<string>();
-  const products = await db.product.findMany({
-    where: { ...liveProduct, shopId: id },
-    include: { origin: { select: { name: true, status: true } } },
-  });
   return (
     <section className="wrap page">
       {shop.logo && (

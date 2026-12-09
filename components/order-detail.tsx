@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { transitions } from "@/lib/orders";
-import { mmk } from "@/lib/catalog";
+import { Money } from "./currency-provider";
 import { Action, Field } from "./forms";
 import { Intro } from "./catalog";
 import { StatusBadge } from "./status-badge";
@@ -53,14 +53,14 @@ export async function OrderDetail({
               {i.product.image && (
                 <img src={optimizedImageSource(i.product.image)} alt="" />
               )}
-              <span>{i.name} · {mmk(i.price)} × {i.quantity}</span>
+              <span>{i.name} · <Money amount={i.price} /> × {i.quantity}</span>
             </span>
-            <b>{mmk(i.quantity * i.price)}</b>
+            <b><Money amount={i.quantity * i.price} /></b>
           </div>
         ))}
         <div className="row spread line total">
           <b>Total</b>
-          <b>{mmk(o.total)}</b>
+          <b><Money amount={o.total} /></b>
         </div>
       </section>
       <section className="panel stack">

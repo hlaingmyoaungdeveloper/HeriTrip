@@ -2,13 +2,20 @@ import { ShopImage } from "./shop-image";
 import type { Destination } from "@prisma/client";
 import { Action, Field } from "./forms";
 import { GalleryFields } from "./gallery";
-export function DestinationForm({ place: p }: { place?: Destination }) {
+export function DestinationForm({
+  place: p,
+  cancelLabel,
+}: {
+  place?: Destination;
+  cancelLabel?: string;
+}) {
   return (
     <Action
       path="admin/destination"
       label="Save destination"
       data={p ? { id: p.id } : {}}
       toastSuccess
+      cancelLabel={cancelLabel}
     >
       <div className="grid two">
         <Field name="name" label="Destination name" value={p?.name} />

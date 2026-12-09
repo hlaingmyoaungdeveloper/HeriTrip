@@ -6,7 +6,8 @@ import { Intro, Empty } from "@/components/catalog";
 import { Action } from "@/components/forms";
 import { SearchBar } from "@/components/search-bar";
 import { transitions } from "@/lib/orders";
-import { mmk, param, type Query } from "@/lib/catalog";
+import { param, type Query } from "@/lib/catalog";
+import { Money } from "@/components/currency-provider";
 import {
   AdminDataCard,
   AdminNumberCell,
@@ -196,7 +197,7 @@ export default async function Orders({
                     <small>{order.user.email}</small>
                   </td>
                   <td>{orderDate(order.createdAt)}</td>
-                  <td>{mmk(order.total)}</td>
+                  <td><Money amount={order.total} /></td>
                   <td>
                     <AdminStatusBadge status={order.status} />
                   </td>
@@ -266,7 +267,7 @@ export default async function Orders({
                 </ul>
               </div>
               <div className="admin-order-card-footer">
-                <strong>{mmk(order.total)}</strong>
+                <strong><Money amount={order.total} /></strong>
                 <div className="admin-card-actions">
                   <Link
                     className="button secondary"

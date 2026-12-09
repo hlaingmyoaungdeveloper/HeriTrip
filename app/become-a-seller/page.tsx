@@ -39,6 +39,8 @@ export default async function Apply() {
           label="Submit application"
           className="panel form"
           success="Application submitted for review."
+          cancelLabel="Cancel"
+          cancelHref="/account"
         >
           <p>
             {u.name} · {u.email}

@@ -16,7 +16,7 @@ export default async function Destinations() {
           <summary className="button">+ Add New Destination</summary>
           <div className="destination-create-panel panel">
             <h2>Create destination</h2>
-            <DestinationForm />
+            <DestinationForm cancelLabel="Cancel" />
           </div>
         </details>
       </div>

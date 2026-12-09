@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { CartRows } from "@/lib/orders";
-import { mmk } from "@/lib/catalog";
+import { Money } from "./currency-provider";
 import { optimizedImageSource } from "@/lib/images";
 import { post } from "./forms";
 import { notifyCartState } from "@/lib/cart-events";
@@ -111,7 +111,7 @@ export function CartWorkspace({ initialRows }: { initialRows: CartRows }) {
                 >
                   {row.product.name}
                 </Link>
-                <span className="cart-unit-price">{mmk(row.product.price)} each</span>
+                <span className="cart-unit-price"><Money amount={row.product.price} /> each</span>
                 {!available && (
                   <span className="error">This quantity is no longer available.</span>
                 )}
@@ -147,7 +147,7 @@ export function CartWorkspace({ initialRows }: { initialRows: CartRows }) {
                 </div>
               </div>
               <strong className="cart-line-subtotal">
-                {mmk(row.quantity * row.product.price)}
+                <Money amount={row.quantity * row.product.price} />
               </strong>
             </article>
           );
@@ -161,7 +161,7 @@ export function CartWorkspace({ initialRows }: { initialRows: CartRows }) {
         <h2>Order summary</h2>
         <div className="cart-summary-row">
           <span>Items ({totalQuantity})</span>
-          <b>{mmk(subtotal)}</b>
+          <b><Money amount={subtotal} /></b>
         </div>
         <div className="cart-summary-row">
           <span>Shipping</span>
@@ -169,7 +169,7 @@ export function CartWorkspace({ initialRows }: { initialRows: CartRows }) {
         </div>
         <div className="cart-summary-total">
           <span>Subtotal</span>
-          <b>{mmk(subtotal)}</b>
+          <b><Money amount={subtotal} /></b>
         </div>
         <p>Cash on delivery. Shipping charges, if any, are arranged directly by each seller.</p>
         {allAvailable ? (

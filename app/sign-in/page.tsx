@@ -2,6 +2,7 @@ import { AuthForm } from "@/components/forms";
 import { Intro } from "@/components/catalog";
 import { type Query } from "@/lib/catalog";
 import { safeNext } from "@/lib/next-path";
+import { Text } from "@/components/language-provider";
 export default async function SignIn({
   searchParams,
 }: {
@@ -18,8 +19,8 @@ export default async function SignIn({
           </div>
         </div>
         <div className="auth-card">
-          <Intro kicker="Myanmar heritage · HeriTrip" title="Welcome back">
-            Continue discovering places and supporting local makers.
+          <Intro kicker="Myanmar heritage · HeriTrip" title={<Text id="auth.welcomeBack" />}>
+            <Text id="auth.continue" />
           </Intro>
           <AuthForm register={false} next={safeNext(await searchParams)} />
         </div>

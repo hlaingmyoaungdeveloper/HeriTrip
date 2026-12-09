@@ -6,10 +6,23 @@ import { pageUser } from "@/lib/auth";
 import { Empty } from "@/components/catalog";
 import { Action, Field } from "@/components/forms";
 import { ProductForm } from "@/components/product-form";
-import { mmk } from "@/lib/catalog";
 import { SearchBar } from "@/components/search-bar";
 import { PosWorkspace } from "@/components/pos-workspace";
 import { ReportWorkspace } from "@/components/report-workspace";
+import {
+  SellerDashboardOverview,
+  type SellerDashboardMetric,
+} from "@/components/seller-dashboard-overview";
+import {
+  BadgeDollarSign,
+  Package,
+  PackageSearch,
+  ShoppingBag,
+  TimerReset,
+} from "lucide-react";
+import { MockProductCatalog } from "@/components/mock-product-catalog";
+import { PriceDisplay } from "@/components/price-display";
+import { Money } from "@/components/currency-provider";
 export async function SellerWorkspace({
   section = "all",
   since,
@@ -85,32 +98,52 @@ export async function SellerWorkspace({
   const storeLocation = [shop.address, shop.destination, shop.region]
     .filter(Boolean)
     .join(" · ");
+  const dashboardMetrics: SellerDashboardMetric[] | null = dashboardStats
+    ? [
+        {
+          label: "Total products",
+          labelKey: "seller.totalProducts",
+          value: dashboardStats.products,
+          href: "/seller/products",
+          icon: Package,
+        },
+        {
+          label: "Total orders",
+          labelKey: "seller.totalOrders",
+          value: dashboardStats.orders,
+          href: "/seller/orders",
+          icon: ShoppingBag,
+        },
+        {
+          label: "Pending orders",
+          labelKey: "seller.pendingOrders",
+          value: dashboardStats.pending,
+          href: "/seller/orders",
+          icon: TimerReset,
+        },
+        {
+          label: "Delivered revenue",
+          labelKey: "seller.deliveredRevenue",
+          value: <Money amount={dashboardStats.revenue} />,
+          href: "/seller/analytics",
+          icon: BadgeDollarSign,
+        },
+        {
+          label: "Low-stock items",
+          labelKey: "seller.lowStock",
+          value: dashboardStats.lowStock,
+          href: "/seller/products",
+          icon: PackageSearch,
+        },
+      ]
+    : null;
   return (
     <section className="wrap page stack">
-      {["all", "dashboard"].includes(section) && (
-        <div className="dashboard-header">
-          <h1>Dashboard</h1>
-        </div>
-      )}
-      {dashboardStats && (
-        <div className="grid cards dashboard-stats seller-stat-cards">
-          {[
-            ["Total products", dashboardStats.products, "/seller/products"],
-            ["Total orders", dashboardStats.orders, "/seller/orders"],
-            ["Pending orders", dashboardStats.pending, "/seller/orders"],
-            ["Delivered revenue", mmk(dashboardStats.revenue), "/seller/analytics"],
-            ["Low-stock items", dashboardStats.lowStock, "/seller/products"],
-          ].map(([label, value, href]) => (
-            <Link
-              className="panel seller-stat"
-              href={String(href)}
-              key={String(label)}
-            >
-              <span className="seller-stat-label">{label}</span>
-              <strong>{value}</strong>
-            </Link>
-          ))}
-        </div>
+      {dashboardMetrics && (
+        <SellerDashboardOverview
+          shopName={shop.name}
+          metrics={dashboardMetrics}
+        />
       )}
       {["all", "dashboard"].includes(section) && (
         <Analytics shopId={shop.id} since={since} />
@@ -250,8 +283,9 @@ export async function SellerWorkspace({
       )}
       {["all", "products"].includes(section) && (
         <section className="seller-products">
-          <div className="table-scroll">
-            <table className="seller-data-table">
+          {shop.products.length > 0 && (
+            <div className="table-scroll">
+              <table className="seller-data-table">
               <thead>
                 <tr><th>No.</th><th>Product image</th><th>Product name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr>
               </thead>
@@ -264,7 +298,7 @@ export async function SellerWorkspace({
                       <td>{p.image ? <img className="seller-product-image" src={p.image} alt={p.name} /> : <span className="seller-product-placeholder">—</span>}</td>
                       <td><strong>{p.name}</strong></td>
                       <td>{p.category}</td>
-                      <td>{mmk(p.price)}</td>
+                      <td><PriceDisplay price={p.price} compact /></td>
                       <td>{p.stock}</td>
                       <td><span className="admin-status-badge" data-status={p.status.toLowerCase()}>{p.status}</span></td>
                       <td>
@@ -294,9 +328,14 @@ export async function SellerWorkspace({
                     </tr>
                   ))}
               </tbody>
-            </table>
-          </div>
-          {!filteredProducts.length && <Empty>No products match this view.</Empty>}
+              </table>
+            </div>
+          )}
+          {!shop.products.length ? (
+            <MockProductCatalog sellerName={shop.name} />
+          ) : (
+            !filteredProducts.length && <Empty>No products match this view.</Empty>
+          )}
           {filteredProducts.length > 0 && (
             <nav className="pagination" aria-label="Product pagination">
               {productPage > 1 && <Link href={`/seller/products?page=${productPage - 1}`}>Previous</Link>}

@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { mmk } from "@/lib/catalog";
+import { Money } from "./currency-provider";
 import { optimizedImageSource } from "@/lib/images";
 
 export type CartDrawerProduct = {
@@ -112,7 +112,7 @@ export function CartDrawer({
                 <div className="drawer-item-content">
                   <h3>{item.name}</h3>
                   <p>{item.shop.name}</p>
-                  <b>{mmk(item.price)}</b>
+                  <b><Money amount={item.price} /></b>
                   <div className="drawer-item-controls">
                     <div className="quantity-control" aria-label={`Quantity for ${item.name}`}>
                       <button
@@ -145,7 +145,7 @@ export function CartDrawer({
                   </div>
                 </div>
                 <strong className="drawer-item-subtotal">
-                  {mmk(item.price * item.quantity)}
+                  <Money amount={item.price * item.quantity} />
                 </strong>
               </article>
             ))}
@@ -166,7 +166,7 @@ export function CartDrawer({
         <footer className="drawer-footer">
           <div className="drawer-subtotal">
             <span>{selectedQuantity} item{selectedQuantity === 1 ? "" : "s"} · Subtotal</span>
-            <b>{mmk(subtotal)}</b>
+            <b><Money amount={subtotal} /></b>
           </div>
           <p>Shipping is arranged by each seller. No shipping fee is charged here.</p>
           <button

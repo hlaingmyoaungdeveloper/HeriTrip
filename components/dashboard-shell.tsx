@@ -18,26 +18,29 @@ import {
   Bell,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-const navigation: Record<"admin" | "seller", [string, string, LucideIcon][] > = {
+import { LanguageSwitcher, useLanguage } from "./language-provider";
+import type { TranslationKey } from "@/lib/i18n";
+import { CurrencySwitcher } from "./currency-provider";
+const navigation: Record<"admin" | "seller", [string, TranslationKey, LucideIcon][] > = {
   admin: [
-    ["dashboard", "Dashboard", LayoutDashboard],
-    ["accounts?view=tourists", "Users", Users],
-    ["accounts?view=sellers", "Sellers", Store],
-    ["applications", "Seller applications", UserRoundCheck],
-    ["destinations", "Destinations", MapPinned],
-    ["listings", "Products", Package],
-    ["orders", "Orders", ShoppingBag],
-    ["analytics", "Analytics", BarChart3],
-    ["settings", "Settings", Settings],
+    ["dashboard", "dashboard.title", LayoutDashboard],
+    ["accounts?view=tourists", "dashboard.users", Users],
+    ["accounts?view=sellers", "dashboard.sellers", Store],
+    ["applications", "dashboard.applications", UserRoundCheck],
+    ["destinations", "dashboard.destinations", MapPinned],
+    ["listings", "dashboard.products", Package],
+    ["orders", "dashboard.orders", ShoppingBag],
+    ["analytics", "dashboard.analytics", BarChart3],
+    ["settings", "dashboard.settings", Settings],
   ],
   seller: [
-    ["dashboard", "Dashboard", LayoutDashboard],
-    ["shop", "Store profile", Store],
-    ["products", "My products", Package],
-    ["orders", "Orders", ShoppingCart],
-    ["pos", "POS", ClipboardList],
-    ["analytics", "Reports", BarChart3],
-    ["settings", "Store settings", Settings],
+    ["dashboard", "dashboard.title", LayoutDashboard],
+    ["shop", "dashboard.storeProfile", Store],
+    ["products", "dashboard.myProducts", Package],
+    ["orders", "dashboard.orders", ShoppingCart],
+    ["pos", "dashboard.pos", ClipboardList],
+    ["analytics", "dashboard.reports", BarChart3],
+    ["settings", "dashboard.storeSettings", Settings],
   ],
 };
 export function DashboardShell({
@@ -53,16 +56,19 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
   return (
     <div
       className="work-area"
-      data-area={area === "admin" ? "admin" : undefined}
+      data-area={area}
     >
       <aside>
         <div className="workspace-brand">
           <span className="workspace-mark">{area === "admin" ? "H" : "S"}</span>
-          <strong>{area === "admin" ? "HeriTrip Admin" : "Seller center"}</strong>
+          <strong>{area === "admin" ? "HeriTrip Admin" : t("dashboard.sellerCenter")}</strong>
         </div>
+        <LanguageSwitcher />
+        <CurrencySwitcher />
         <nav aria-label={area + " management"}>
           {navigation[area].map(([url, label, Icon]) => {
             const href = "/" + area + "/" + url.split("?")[0];
@@ -77,7 +83,7 @@ export function DashboardShell({
                 aria-current={active ? "page" : undefined}
               >
                 <Icon size={18} aria-hidden="true" />
-                {label}
+                {t(label)}
               </Link>
             );
           })}
@@ -105,7 +111,7 @@ export function DashboardShell({
                 <span className="admin-avatar" aria-hidden="true">
                   {adminName?.trim().charAt(0).toUpperCase() || "A"}
                 </span>
-                <span>{adminName || "Administrator"}</span>
+                <span>{adminName || t("dashboard.administrator")}</span>
               </Link>
             </div>
           </header>

@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { Role } from "@prisma/client";
 import { db } from "./db";
 import { limit, clientKey } from "./rate";
@@ -17,6 +18,7 @@ export const credentials = z.object({
     .refine((v) => Buffer.byteLength(v) <= 72, "Use at most 72 bytes."),
 });
 export const authOptions: NextAuthOptions = {
+  secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   pages: { signIn: "/sign-in" },
   providers: [
@@ -60,7 +62,7 @@ export const authOptions: NextAuthOptions = {
     },
   },
 };
-export async function currentUser() {
+export const currentUser = cache(async function currentUser() {
   const session = (await getServerSession(authOptions)) as {
     uid?: string;
     version?: number;
@@ -78,7 +80,7 @@ export async function currentUser() {
       marketingOptIn: true,
     },
   });
-}
+});
 export type Viewer = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 export async function requireUser(role?: Role) {
   const user = await currentUser();

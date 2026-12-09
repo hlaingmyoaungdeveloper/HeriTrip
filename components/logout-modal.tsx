@@ -3,6 +3,7 @@
 import { LogOut, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "./language-provider";
 
 export function LogoutModal({
   label = "Logout",
@@ -12,6 +13,8 @@ export function LogoutModal({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const { t } = useLanguage();
+  const visibleLabel = label === "Logout" ? t("common.logout") : label;
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +44,7 @@ export function LogoutModal({
         onClick={() => setOpen(true)}
       >
         <LogOut size={16} />
-        {label}
+        {visibleLabel}
       </button>
       {open && (
         <div className="modal-layer" role="presentation">
@@ -62,9 +65,9 @@ export function LogoutModal({
               <X size={18} />
             </button>
             <span className="eyebrow">Account</span>
-            <h2 id="logout-title">Confirm logout</h2>
+            <h2 id="logout-title">{t("common.confirmLogout")}</h2>
             <p id="logout-message">
-              Are you sure you want to log out of your account?
+              {t("common.logoutQuestion")}
             </p>
             <div className="modal-actions">
               <button
@@ -74,7 +77,7 @@ export function LogoutModal({
                 onClick={() => setOpen(false)}
                 disabled={busy}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -83,7 +86,7 @@ export function LogoutModal({
                 disabled={busy}
                 aria-busy={busy}
               >
-                {busy ? "Logging out…" : "Confirm logout"}
+                {busy ? t("common.loggingOut") : t("common.confirmLogout")}
               </button>
             </div>
           </section>

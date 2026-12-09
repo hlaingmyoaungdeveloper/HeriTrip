@@ -3,6 +3,7 @@ import { ArrowUpRight, MapPin, ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { galleryPhotos } from "@/lib/gallery";
 import { optimizedImageSource } from "@/lib/images";
+import { Text } from "./language-provider";
 
 export function Photo({ src, alt }: { src?: string | null; alt: string }) {
   return src ? (
@@ -15,7 +16,7 @@ export function Photo({ src, alt }: { src?: string | null; alt: string }) {
   ) : (
     <div className="placeholder">
       <ImageIcon size={32} />
-      <span>Photo coming soon</span>
+      <span><Text id="common.photoSoon" /></span>
     </div>
   );
 }
@@ -41,7 +42,7 @@ export function PlaceCard({ place }: { place: Destination }) {
             <ArrowUpRight size={19} />
           </div>
           <p>{place.summary}</p>
-          <span className="text-link">View details</span>
+          <span className="text-link"><Text id="common.viewDetails" /></span>
         </div>
       </Link>
       {place.latitude !== null && place.longitude !== null && (
@@ -51,7 +52,7 @@ export function PlaceCard({ place }: { place: Destination }) {
           prefetch={false}
         >
           <MapPin size={15} />
-          View map
+          <Text id="common.viewMap" />
         </Link>
       )}
     </article>
@@ -63,8 +64,8 @@ export function Intro({
   title,
   children,
 }: {
-  kicker?: string;
-  title: string;
+  kicker?: React.ReactNode;
+  title: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (

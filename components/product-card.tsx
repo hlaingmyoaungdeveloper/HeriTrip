@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { LoaderCircle, ShoppingCart } from "lucide-react";
 import type { Product, Shop } from "@prisma/client";
-import { mmk } from "@/lib/catalog";
 import { optimizedImageSource } from "@/lib/images";
 import { SaveButton } from "./save-button";
 import { useCartSelection } from "./cart-selection";
+import { useLanguage } from "./language-provider";
+import { PriceDisplay } from "./price-display";
 
 export function ProductCard({
   product,
@@ -21,6 +22,7 @@ export function ProductCard({
   saved?: boolean;
 }) {
   const { addProduct, addingProductId } = useCartSelection();
+  const { t } = useLanguage();
   const href = "/marketplace/" + product.id;
 
   return (
@@ -38,7 +40,7 @@ export function ProductCard({
             ) : (
               <div className="placeholder">
                 <ShoppingCart size={32} />
-                <span>Photo coming soon</span>
+                <span>{t("common.photoSoon")}</span>
               </div>
             )}
           </Link>
@@ -59,11 +61,11 @@ export function ProductCard({
           <Link href={href} prefetch={false}>
             <h3 title={product.name}>{product.name}</h3>
           </Link>
-          <p className="product-origin">{product.origin?.name || "Origin unspecified"}</p>
+          <p className="product-origin">{product.origin?.name || t("common.originUnspecified")}</p>
           <div className="row spread product-card-price">
-            <b>{mmk(product.price)}</b>
+            <PriceDisplay price={product.price} compact />
             <small className={product.stock ? "stock-in" : "stock-out"}>
-              {product.stock ? "In stock" : "Sold out"}
+              {product.stock ? t("common.inStock") : t("common.soldOut")}
             </small>
           </div>
           {product.stock > 0 &&
@@ -89,11 +91,11 @@ export function ProductCard({
                 ) : (
                   <ShoppingCart size={17} />
                 )}
-                {addingProductId === product.id ? "Adding…" : "Add to cart"}
+                {addingProductId === product.id ? t("common.adding") : t("common.addToCart")}
               </button>
             ) : (
               <Link className="button product-cart-button" href={"/sign-in?next=" + href}>
-                Sign in to add
+                {t("common.signInToAdd")}
               </Link>
             ))}
         </div>

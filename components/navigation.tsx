@@ -5,13 +5,15 @@ import { Menu, X, ShoppingBag, UserRound, Bookmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Role } from "@prisma/client";
 import { Brand } from "./brand";
+import { LanguageSwitcher, useLanguage } from "./language-provider";
+import { CurrencySwitcher } from "./currency-provider";
 const links = [
-  ["/", "Home"],
-  ["/explore", "Explore"],
-  ["/marketplace", "Marketplace"],
-  ["/guide", "AI Guide"],
-  ["/translation", "Translation"],
-];
+  ["/", "nav.home"],
+  ["/explore", "nav.explore"],
+  ["/marketplace", "nav.marketplace"],
+  ["/guide", "nav.guide"],
+  ["/translation", "nav.translation"],
+] as const;
 export function Navigation({
   name,
   role,
@@ -24,6 +26,7 @@ export function Navigation({
   const path = usePathname(),
     [open, setOpen] = useState(false),
     [cartCount, setCartCount] = useState(initialCartCount);
+  const { t } = useLanguage();
   useEffect(() => {
     function change(event: Event) {
       const detail = (event as CustomEvent<{ amount?: number; count?: number }>).detail;
@@ -59,7 +62,7 @@ export function Navigation({
                   : undefined
               }
             >
-              {label}
+              {t(label)}
             </Link>
           ))}
           {role === "TOURIST" && (
@@ -68,7 +71,7 @@ export function Navigation({
               onClick={() => setOpen(false)}
               aria-current={path.startsWith("/orders") ? "page" : undefined}
             >
-              My Orders
+              {t("nav.orders")}
             </Link>
           )}
         </nav>
@@ -76,14 +79,14 @@ export function Navigation({
           <Link
             href="/saved"
             className="icon-link saved-nav"
-            aria-label="Saved places"
+            aria-label={t("nav.saved")}
           >
             <Bookmark size={19} />
           </Link>
           <Link
             href="/cart"
             className="icon-link"
-            aria-label={`Shopping cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : ""}`}
+            aria-label={`${t("nav.cart")}${cartCount ? `, ${cartCount}` : ""}`}
           >
             <ShoppingBag size={19} />
             {cartCount > 0 && (
@@ -97,13 +100,15 @@ export function Navigation({
             className="button compact"
           >
             <UserRound size={15} />
-            {name ? "Profile" : "Sign in"}
+            {name ? t("nav.profile") : t("nav.signIn")}
           </Link>
+          <LanguageSwitcher compact />
+          <CurrencySwitcher compact />
           <button
             type="button"
             className="mobile-menu icon-link"
             onClick={() => setOpen(!open)}
-            aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-label={open ? t("nav.close") : t("nav.open")}
             aria-expanded={open}
           >
             {open ? <X /> : <Menu />}

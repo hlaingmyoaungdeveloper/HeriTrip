@@ -70,11 +70,11 @@ export async function sellerAction(action: string, raw: unknown) {
   }
   if (action !== "product") throw new Problem(404, "Action unavailable.");
   const { id, expectedStock } = z
-      .object({
-        id: identifier.optional(),
-        expectedStock: z.number().int().nonnegative().optional(),
-      })
-      .parse(raw),
+    .object({
+      id: identifier.optional(),
+      expectedStock: z.number().int().nonnegative().optional(),
+    })
+    .parse(raw),
     data = productFields.parse(raw);
   const write = { ...data, image: data.image || null, feedback: null };
   if (!id) {

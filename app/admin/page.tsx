@@ -1,21 +1,38 @@
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { Intro } from "@/components/catalog";
 import Link from "next/link";
 import {
   BadgeDollarSign,
+  CirclePercent,
   Package,
   ShoppingBag,
   Store,
   Users,
   UserRound,
   UserRoundCheck,
+  WalletCards,
 } from "lucide-react";
-import { mmk } from "@/lib/catalog";
 import { AdminPagination, adminPage, adminPageCount } from "@/components/admin-ui";
 import type { Query } from "@/lib/catalog";
 import { Action, Field } from "@/components/forms";
 import { ShopImage } from "@/components/shop-image";
+import { ModeratorDashboardCharts } from "@/components/moderator-dashboard-charts";
+import {
+  moderatorDashboardMockData,
+  type ModeratorChartDatum,
+} from "@/lib/moderator-dashboard-data";
+import { Text } from "@/components/language-provider";
+import type { TranslationKey } from "@/lib/i18n";
+import { Money } from "@/components/currency-provider";
+
+type MonthlyOrderRow = {
+  month: string;
+  count: number | bigint;
+};
+
+const PLATFORM_REVENUE_RATE = 0.07;
 
 function activityDate(date: Date) {
   return date.toLocaleDateString("en", {
@@ -42,6 +59,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
     adminPage(query, "registrationsPage"),
     registrationPages,
   );
+  const now = new Date();
+  const chartStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1),
+  );
   const [
     users,
     sellers,
@@ -52,6 +73,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
     pendingApplications,
     recentUsers,
     recentOrders,
+    monthlyOrderRows,
+    orderStatusRows,
   ] = await Promise.all([
     db.user.count(),
     db.user.count({ where: { role: "SELLER" } }),
@@ -88,36 +111,79 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
       skip: (ordersPage - 1) * pageSize,
       take: pageSize,
     }),
+    db.$queryRaw<MonthlyOrderRow[]>(Prisma.sql`
+      SELECT strftime('%Y-%m', "createdAt") AS month, COUNT(*) AS count
+      FROM "Order"
+      WHERE "createdAt" >= ${chartStart}
+      GROUP BY strftime('%Y-%m', "createdAt")
+      ORDER BY month
+    `),
+    db.order.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    }),
   ]);
+  const chartData = {
+    monthlyOrders: monthlyOrderRows.map(
+      (row) => [row.month, Number(row.count)] as ModeratorChartDatum,
+    ),
+    orderStatuses: orderStatusRows.map(
+      (row) => [row.status, row._count._all] as ModeratorChartDatum,
+    ),
+  };
+  const hasChartData =
+    chartData.monthlyOrders.length > 0 || chartData.orderStatuses.length > 0;
+  const totalSellerSales = Number(revenue._sum.total ?? 0);
+  const platformRevenue = totalSellerSales * PLATFORM_REVENUE_RATE;
+  const netSellerPayout = totalSellerSales - platformRevenue;
   const stats = [
-    { label: "Total users", value: users, href: "/admin/accounts", icon: Users },
+    { label: "Total users", labelKey: "admin.totalUsers", value: users, href: "/admin/accounts", icon: Users },
     {
       label: "Sellers",
+      labelKey: "dashboard.sellers",
       value: sellers,
       href: "/admin/accounts?view=sellers",
       icon: Store,
     },
-    { label: "Tourists", value: buyers, href: "/admin/accounts", icon: UserRound },
+    { label: "Tourists", labelKey: "admin.tourists", value: buyers, href: "/admin/accounts", icon: UserRound },
     {
       label: "Products",
+      labelKey: "dashboard.products",
       value: products,
       href: "/admin/listings",
       icon: Package,
     },
     {
       label: "Orders",
+      labelKey: "dashboard.orders",
       value: orderCount,
       href: "/admin/orders",
       icon: ShoppingBag,
     },
     {
-      label: "Delivered revenue",
-      value: mmk(Number(revenue._sum.total ?? 0)),
+      label: "Gross seller sales",
+      labelKey: "admin.grossSales",
+      value: <Money amount={totalSellerSales} />,
       href: "/admin/analytics",
       icon: BadgeDollarSign,
     },
     {
+      label: "Platform revenue (7%)",
+      labelKey: "admin.platformRevenue",
+      value: <Money amount={platformRevenue} />,
+      href: "/admin/analytics",
+      icon: CirclePercent,
+    },
+    {
+      label: "Net seller payout (93%)",
+      labelKey: "admin.sellerPayout",
+      value: <Money amount={netSellerPayout} />,
+      href: "/admin/analytics",
+      icon: WalletCards,
+    },
+    {
       label: "Pending applications",
+      labelKey: "admin.pendingApplications",
       value: pendingApplications,
       href: "/admin/applications",
       icon: UserRoundCheck,
@@ -128,8 +194,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
     <section className="wrap page stack">
       <div className="dashboard-header">
         <div>
-          <Intro kicker="Administration" title="Platform overview">
-            Monitor HeriTrip activity and review platform operations.
+          <Intro kicker={<Text id="admin.workspace" />} title={<Text id="admin.overview" />}>
+            <Text id="admin.description" />
           </Intro>
         </div>
         <div className="dashboard-header-actions">
@@ -184,16 +250,21 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
       </section>
 
       <div className="grid cards dashboard-stats">
-        {stats.map(({ label, value, href, icon: Icon }) => (
+        {stats.map(({ label, labelKey, value, href, icon: Icon }) => (
           <Link className="panel admin-stat" key={label} href={href}>
             <span className="stat-icon">
               <Icon size={18} aria-hidden="true" />
             </span>
-            <span className="admin-stat-label">{label}</span>
+            <span className="admin-stat-label"><Text id={labelKey as TranslationKey} /></span>
             <strong>{value}</strong>
           </Link>
         ))}
       </div>
+
+      <ModeratorDashboardCharts
+        data={hasChartData ? chartData : moderatorDashboardMockData()}
+        sample={!hasChartData}
+      />
 
       <section
         className="admin-activity-section"
@@ -222,7 +293,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
                         Order {order.id.slice(-8).toUpperCase()}
                       </Link>
                       <strong className="admin-activity-total">
-                        {mmk(order.total)}
+                        <Money amount={order.total} />
                       </strong>
                     </div>
                     <div className="admin-order-meta">

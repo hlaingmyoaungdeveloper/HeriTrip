@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { FileSpreadsheet, FileText, LoaderCircle } from "lucide-react";
+import { Money } from "./currency-provider";
 
 type ReportItem = { name: string; quantity: number; unitPrice: number; total: number };
 type ReportOrder = { id: string; status: string; date: string; customer: string; email: string; total: number; items: ReportItem[] };
@@ -116,7 +117,7 @@ export function ReportWorkspace({ products }: { products: { id: string; name: st
           </div>
           <div className="grid cards report-summary">
             <div className="panel"><span>Matching orders</span><strong>{report.orders.length}</strong></div>
-            <div className="panel"><span>Total value</span><strong>{totalValue.toLocaleString("en-MM")} MMK</strong></div>
+            <div className="panel"><span>Total value</span><strong><Money amount={totalValue} /></strong></div>
             <div className="panel"><span>Product quantity</span><strong>{quantities}</strong></div>
           </div>
           {report.orders.length ? (
@@ -132,7 +133,7 @@ export function ReportWorkspace({ products }: { products: { id: string; name: st
                       <td>{order.items.map((item) => item.name).join(", ")}</td>
                       <td>{order.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
                       <td>{order.status}</td>
-                      <td>{order.total.toLocaleString("en-MM")} MMK</td>
+                      <td><Money amount={order.total} /></td>
                     </tr>
                   ))}
                 </tbody>

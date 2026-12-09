@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { liveProduct, mmk } from "@/lib/catalog";
+import { liveProduct } from "@/lib/catalog";
 import { Intro } from "@/components/catalog";
 import { ProductPhotos } from "@/components/product-photos";
 import { ProductAddButton } from "@/components/product-add-button";
+import { PriceDisplay } from "@/components/price-display";
 
 export default async function Product({
   params,
@@ -32,7 +33,7 @@ export default async function Product({
             {p.shop.name}
           </Link>
           <p>{p.description}</p>
-          <b className="total">{mmk(p.price)}</b>
+          <PriceDisplay price={p.price} />
           <p>{p.stock ? p.stock + " available" : "Sold out"}</p>
           {p.stock > 0 &&
             (u ? (

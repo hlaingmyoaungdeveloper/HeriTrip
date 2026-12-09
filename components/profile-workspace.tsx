@@ -2,7 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Save, ShieldCheck, UserRound } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { post } from "./forms";
 import Link from "next/link";
 import { LogoutModal } from "./logout-modal";
@@ -22,6 +29,10 @@ export function ProfileWorkspace({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<
+    Record<string, boolean>
+  >({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -63,14 +74,53 @@ export function ProfileWorkspace({
       await post("profile/password", {
         currentPassword: body.currentPassword,
         newPassword: body.newPassword,
+        confirmPassword: body.confirmPassword,
       });
       form.reset();
-      setMessage("Password changed.");
+      setVisiblePasswords({});
+      setPasswordOpen(false);
+      setMessage("Password updated. Please sign in again.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not change password.");
     } finally {
       setPasswordBusy(false);
     }
+  }
+
+  function passwordField(
+    name: "currentPassword" | "newPassword" | "confirmPassword",
+    label: string,
+    autoComplete: "current-password" | "new-password",
+  ) {
+    const visible = !!visiblePasswords[name];
+    return (
+      <label>
+        {label}
+        <span className="auth-input">
+          <LockKeyhole size={18} aria-hidden="true" />
+          <input
+            name={name}
+            type={visible ? "text" : "password"}
+            required
+            minLength={name === "currentPassword" ? undefined : 10}
+            autoComplete={autoComplete}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            onClick={() =>
+              setVisiblePasswords((current) => ({
+                ...current,
+                [name]: !current[name],
+              }))
+            }
+            aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          >
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </span>
+      </label>
+    );
   }
 
   return (
@@ -134,29 +184,50 @@ export function ProfileWorkspace({
             {busy ? "Saving…" : "Save profile"}
           </button>
         </form>
-        <form className="panel form profile-form" onSubmit={changePassword}>
+        <section className="panel profile-password">
           <div className="section-head">
             <div>
               <span className="eyebrow">Security</span>
               <h2><ShieldCheck size={20} /> Change password</h2>
             </div>
           </div>
-          <label>
-            Current password
-            <input name="currentPassword" type="password" required autoComplete="current-password" />
-          </label>
-          <label>
-            New password
-            <input name="newPassword" type="password" required minLength={10} autoComplete="new-password" />
-          </label>
-          <label>
-            Confirm new password
-            <input name="confirmPassword" type="password" required minLength={10} autoComplete="new-password" />
-          </label>
-          <button type="submit" className="button secondary" disabled={passwordBusy}>
-            {passwordBusy ? "Changing…" : "Change password"}
-          </button>
-        </form>
+          {passwordOpen ? (
+            <form className="form profile-form profile-password-form" onSubmit={changePassword}>
+              {passwordField("currentPassword", "Current password", "current-password")}
+              {passwordField("newPassword", "New password", "new-password")}
+              {passwordField("confirmPassword", "Confirm new password", "new-password")}
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={passwordBusy}
+                  onClick={() => {
+                    setPasswordOpen(false);
+                    setVisiblePasswords({});
+                    setError("");
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="button" disabled={passwordBusy}>
+                  {passwordBusy ? "Updating…" : "Update password"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => {
+                setPasswordOpen(true);
+                setError("");
+                setMessage("");
+              }}
+            >
+              Change password
+            </button>
+          )}
+        </section>
         <LogoutModal />
       </div>
     </div>

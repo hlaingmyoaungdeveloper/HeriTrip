@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { liveProduct, param, type Query } from "@/lib/catalog";
 import { Intro, ProductCard, Empty } from "@/components/catalog";
 import { Filters } from "@/components/search";
+import { Text } from "@/components/language-provider";
 export default async function Market({
   searchParams,
 }: {
@@ -94,8 +95,8 @@ export default async function Market({
     });
   return (
     <section className="wrap page">
-      <Intro kicker="Local makers" title="Handicraft marketplace">
-        Shop lacquerware, textiles and basketry from independent workshops.
+      <Intro kicker={<Text id="market.kicker" />} title={<Text id="market.title" />}>
+        <Text id="market.description" />
       </Intro>
       <Filters
         action="/marketplace"
@@ -154,12 +155,12 @@ export default async function Market({
           ))}
         </div>
       ) : (
-        <Empty>No products match these filters.</Empty>
+        <Empty><Text id="market.empty" /></Empty>
       )}
       <nav className="pagination">
-        {page > 1 && <Link href={href(page - 1)}>Previous</Link>}Page {page} of{" "}
+        {page > 1 && <Link href={href(page - 1)}><Text id="common.previous" /></Link>}<Text id="common.page" /> {page} <Text id="common.of" />{" "}
         {pages}
-        {page < pages && <Link href={href(page + 1)}>Next</Link>}
+        {page < pages && <Link href={href(page + 1)}><Text id="common.next" /></Link>}
       </nav>
     </section>
   );

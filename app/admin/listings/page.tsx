@@ -5,7 +5,8 @@ import { pageUser } from "@/lib/auth";
 import { Intro, Empty, Photo } from "@/components/catalog";
 import { ProductPhotos } from "@/components/product-photos";
 import { Moderate } from "@/components/moderate";
-import { mmk, param, type Query } from "@/lib/catalog";
+import { param, type Query } from "@/lib/catalog";
+import { Money } from "@/components/currency-provider";
 import { SearchBar } from "@/components/search-bar";
 import {
   AdminDataCard,
@@ -143,7 +144,7 @@ export default async function Listings({
                   </td>
                   <td>{product.shop.name}</td>
                   <td>{product.category}</td>
-                  <td>{mmk(product.price)}</td>
+                  <td><Money amount={product.price} /></td>
                   <td>{product.stock}</td>
                   <td>
                     <AdminStatusBadge status={product.status} />
@@ -209,7 +210,7 @@ export default async function Listings({
               </div>
               <p className="admin-product-seller">{product.shop.name}</p>
               <div className="admin-product-facts">
-                <span>{mmk(product.price)}</span>
+                <span><Money amount={product.price} /></span>
                 <span>{product.stock} in stock</span>
               </div>
               <div className="admin-card-actions">

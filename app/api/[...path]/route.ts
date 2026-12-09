@@ -126,19 +126,29 @@ export async function POST(
         });
         const data = z
           .object({
-            currentPassword: z.string().min(1).max(72),
+            currentPassword: z
+              .string()
+              .min(1)
+              .max(72)
+              .refine((v) => Buffer.byteLength(v) <= 72),
             newPassword: z
               .string()
               .min(10)
               .max(72)
               .refine((v) => Buffer.byteLength(v) <= 72),
+            confirmPassword: z.string(),
           })
           .parse(body);
+        if (data.newPassword !== data.confirmPassword)
+          throw new Problem(422, "New passwords must match.");
         if (!(await compare(data.currentPassword, u.hash)))
           throw new Problem(422, "Current password is incorrect.");
         await db.user.update({
           where: { id: u.id },
-          data: { hash: await hash(data.newPassword, 12) },
+          data: {
+            hash: await hash(data.newPassword, 12),
+            version: { increment: 1 },
+          },
         });
         break;
       }

@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { Intro } from "@/components/catalog";
 import { Action } from "@/components/forms";
-import { mmk, param, type Query } from "@/lib/catalog";
+import { param, type Query } from "@/lib/catalog";
+import { Money } from "@/components/currency-provider";
 import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
 export default async function Orders({ searchParams }: { searchParams: Promise<Query> }) {
@@ -69,7 +70,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<Q
                   <td>{order.createdAt.toISOString().slice(0,10)}</td>
                   <td className="seller-order-products">{order.items.map((item) => item.name).join(", ")}</td>
                   <td>{quantity}</td>
-                  <td>{mmk(order.total)}</td>
+                  <td><Money amount={order.total} /></td>
                   <td><StatusBadge status={order.status} /></td>
                   <td>
                     <div className="seller-table-actions">

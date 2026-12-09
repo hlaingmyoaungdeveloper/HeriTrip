@@ -3,11 +3,12 @@ import { db } from "@/lib/db";
 import { Intro, PlaceCard, Empty, ProductCard } from "@/components/catalog";
 import Link from "next/link";
 export default async function Saved() {
-  const user = await pageUser("/saved"),
-    rows = await db.destination.findMany({
+  const user = await pageUser("/saved");
+  const [rows, productRows] = await Promise.all([
+    db.destination.findMany({
       where: { status: "PUBLISHED", favorites: { some: { userId: user.id } } },
     }),
-    productRows = await db.product.findMany({
+    db.product.findMany({
       where: {
         status: "APPROVED",
         shop: { status: "APPROVED", owner: { active: true, role: "SELLER" } },
@@ -17,7 +18,8 @@ export default async function Saved() {
         shop: { select: { name: true, demo: true } },
         origin: { select: { name: true, status: true } },
       },
-    });
+    }),
+  ]);
   return (
     <section className="wrap page">
       <Intro title="Saved places & products" />

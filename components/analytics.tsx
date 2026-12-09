@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { mmk } from "@/lib/catalog";
+import { sellerDashboardMockData } from "@/lib/seller-dashboard-data";
+import type { ReactNode } from "react";
+import { CurrencyCode, Money, MoneyCompact, MoneyTitle } from "./currency-provider";
 
 function add(group: Map<string, number>, key: string, value = 1) {
   group.set(key, (group.get(key) || 0) + value);
 }
-function Chart({
+export function Chart({
   title,
   values,
   money = false,
@@ -71,7 +73,7 @@ function Chart({
                 >
                   <title>
                     {entries[index][0]}:{" "}
-                    {money ? mmk(entries[index][1]) : entries[index][1]}
+                    {money ? <Money amount={entries[index][1]} /> : entries[index][1]}
                   </title>
                 </circle>
               ))}
@@ -83,7 +85,7 @@ function Chart({
           </div>
           <p className="chart-caption">
             {entries.length} reporting periods · latest{" "}
-            {money ? mmk(entries[entries.length - 1][1]) : entries[entries.length - 1][1]}
+            {money ? <Money amount={entries[entries.length - 1][1]} /> : entries[entries.length - 1][1]}
           </p>
         </>
       ) : kind === "donut" ? (
@@ -134,7 +136,7 @@ function Chart({
             <div className="chart-bar-row" key={name} role="listitem">
               <div className="chart-bar-label">
                 <span title={name}>{name}</span>
-                <b>{money ? mmk(value) : value.toLocaleString()}</b>
+                <b>{money ? <Money amount={value} /> : value.toLocaleString()}</b>
               </div>
               <div
                 className="chart-bar-track"
@@ -154,7 +156,7 @@ function Chart({
   );
 }
 
-function SellerMonthlyChart({
+export function SellerMonthlyChart({
   title,
   values,
   money = false,
@@ -173,10 +175,7 @@ function SellerMonthlyChart({
   const chart = { left: 64, top: 16, width: 628, height: 194 };
   const slot = entries.length ? chart.width / entries.length : chart.width;
   const barWidth = Math.min(36, slot * 0.62);
-  const yLabel = (value: number) =>
-    money
-      ? new Intl.NumberFormat("en-MM", { notation: "compact", maximumFractionDigits: 1 }).format(value)
-      : value.toLocaleString("en-MM");
+  const yLabel = (value: number) => value.toLocaleString("en-MM");
   return (
     <section className="panel chart-card seller-monthly-chart">
       <h3>{title}</h3>
@@ -193,7 +192,7 @@ function SellerMonthlyChart({
                   <g key={tick}>
                     <line x1={chart.left} x2={chart.left + chart.width} y1={y} y2={y} className="chart-grid-line" />
                     <text x={chart.left - 8} y={y + 4} textAnchor="end" className="seller-chart-axis-value">
-                      {yLabel(value)}
+                      {money ? <MoneyCompact amount={value} /> : yLabel(value)}
                     </text>
                   </g>
                 );
@@ -216,7 +215,11 @@ function SellerMonthlyChart({
                       rx="4"
                       className="seller-chart-bar"
                     >
-                      <title>{`${month}: ${money ? mmk(value) : `${value.toLocaleString()} ${unit}`}`}</title>
+                      {money ? (
+                        <MoneyTitle amount={value} prefix={`${month}: `} />
+                      ) : (
+                        <title>{`${month}: ${value.toLocaleString()} ${unit}`}</title>
+                      )}
                     </rect>
                     <text
                       x={x + barWidth / 2}
@@ -236,7 +239,7 @@ function SellerMonthlyChart({
                 transform={`rotate(-90 15 ${chart.top + chart.height / 2})`}
                 className="seller-chart-axis-title"
               >
-                {money ? "Sales amount (MMK)" : "Orders"}
+                {money ? <>Sales amount (<CurrencyCode />)</> : "Orders"}
               </text>
               <text x={chart.left + chart.width / 2} y="250" textAnchor="middle" className="seller-chart-axis-title">
                 Months
@@ -299,14 +302,23 @@ export async function Analytics({
         GROUP BY i."name" ORDER BY quantity DESC LIMIT 10
       `),
     ]);
-    const sales = new Map(monthKeys.map((month) => [month, 0]));
-    const orderVolume = new Map(monthKeys.map((month) => [month, 0]));
-    const products = new Map<string, number>();
+    let sales = new Map(monthKeys.map((month) => [month, 0]));
+    let orderVolume = new Map(monthKeys.map((month) => [month, 0]));
+    let products = new Map<string, number>();
     for (const row of monthly) {
       sales.set(row.month, Number(row.sales));
       orderVolume.set(row.month, Number(row.orders));
     }
     for (const row of topProducts) products.set(row.name, Number(row.quantity));
+    const hasChartData =
+      monthly.some((row) => Number(row.sales) > 0 || Number(row.orders) > 0) ||
+      topProducts.length > 0;
+    if (!hasChartData) {
+      const sample = sellerDashboardMockData(now);
+      sales = new Map(sample.sales);
+      orderVolume = new Map(sample.orderVolume);
+      products = new Map(sample.products);
+    }
     return (
       <section className="seller-analytics">
         <div className="section-head seller-analytics-heading">
@@ -314,6 +326,9 @@ export async function Analytics({
             <span className="eyebrow">Store analytics</span>
             <h2>Sales performance</h2>
           </div>
+          {!hasChartData && (
+            <span className="seller-sample-badge">Sample data</span>
+          )}
         </div>
         <div className="seller-chart-grid">
           <SellerMonthlyChart title="Monthly sales" values={sales} money unit="Delivered sales" />
@@ -459,11 +474,11 @@ export async function Analytics({
   const leaders = [...topShops].sort((a, b) => b[1] - a[1]).slice(0, 10);
   topShops.clear();
   for (const [name, amount] of leaders) topShops.set(name, amount);
-  const metrics: [string, string | number][] = [
-    ["Delivered sales", mmk(revenue)],
-    ["This month", mmk(monthly.get(new Date().toISOString().slice(0, 7)) || 0)],
+  const metrics: [string, ReactNode][] = [
+    ["Delivered sales", <Money amount={revenue} />],
+    ["This month", <Money amount={monthly.get(new Date().toISOString().slice(0, 7)) || 0} />],
     ["Orders", Number(summary?.count ?? 0)],
-    ["Average order value", mmk(averageOrder)],
+    ["Average order value", <Money amount={averageOrder} />],
     ["Pending", statuses.get("PENDING") || 0],
     ["Completed", statuses.get("DELIVERED") || 0],
     ["Products", products],
@@ -535,7 +550,7 @@ export async function Analytics({
                       </td>
                       <td>{order.recipient}</td>
                       <td>{order.createdAt.toISOString().slice(0, 10)}</td>
-                      <td>{mmk(order.total)}</td>
+                      <td><Money amount={order.total} /></td>
                       <td>{order.status}</td>
                     </tr>
                   ))}

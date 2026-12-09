@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Minus, Plus, Printer, Search, ShoppingCart, Trash2 } from "lucide-react";
-import { mmk } from "@/lib/catalog";
+import { Money } from "./currency-provider";
 import { optimizedImageSource } from "@/lib/images";
 import { post } from "./forms";
 
@@ -161,7 +161,7 @@ export function PosWorkspace({
               )}
               <span className="pos-product-info">
                 <b>{product.name}</b>
-                <span>{mmk(product.price)}</span>
+                <span><Money amount={product.price} /></span>
                 <small>{product.stock ? `${product.stock} in stock` : "Out of stock"}</small>
               </span>
             </button>
@@ -194,7 +194,7 @@ export function PosWorkspace({
             <article className="pos-sale-item" key={item.id}>
               <div>
                 <b>{item.name}</b>
-                <span>{mmk(item.price)} each</span>
+                <span><Money amount={item.price} /> each</span>
               </div>
               <div className="quantity-control">
                 <button
@@ -215,7 +215,7 @@ export function PosWorkspace({
                   <Plus size={14} />
                 </button>
               </div>
-              <b>{mmk(item.price * item.quantity)}</b>
+              <b><Money amount={item.price * item.quantity} /></b>
               <button
                 type="button"
                 className="icon-button"
@@ -239,7 +239,7 @@ export function PosWorkspace({
           </div>
           <div className="cart-summary-total">
             <span>Total</span>
-            <b>{mmk(total)}</b>
+            <b><Money amount={total} /></b>
           </div>
           <button
             type="button"
@@ -264,13 +264,13 @@ export function PosWorkspace({
             {receipt.items.map((item) => (
               <div key={item.name}>
                 <span>{item.name} × {item.quantity}</span>
-                <b>{mmk(item.price * item.quantity)}</b>
+                <b><Money amount={item.price * item.quantity} /></b>
               </div>
             ))}
           </div>
           <div className="cart-summary-total">
             <span>Total</span>
-            <b>{mmk(receipt.total)}</b>
+            <b><Money amount={receipt.total} /></b>
           </div>
           <p>Cash · {new Date(receipt.createdAt).toLocaleString()}</p>
           <div className="modal-actions">
