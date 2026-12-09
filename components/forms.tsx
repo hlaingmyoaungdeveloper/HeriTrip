@@ -1,0 +1,327 @@
+"use client";
+import { useRouter } from "next/navigation";
+import {
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { signIn } from "next-auth/react";
+import Link from "next/link";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
+import { LogoutModal } from "./logout-modal";
+
+export async function post(path: string, data: unknown) {
+  const r = await fetch("/api/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = await r
+    .json()
+    .catch(() => ({ error: "The server could not complete the request." }));
+  if (!r.ok) throw new Error(result.error || "Request failed.");
+  return result;
+}
+export function Action({
+  path,
+  children,
+  label,
+  data = {},
+  to,
+  success = "Saved.",
+  className = "form",
+  quiet = false,
+  disabled = false,
+  confirmation,
+}: {
+  path: string;
+  children?: ReactNode;
+  label: string;
+  data?: Record<string, unknown>;
+  to?: string;
+  success?: string;
+  className?: string;
+  quiet?: boolean;
+  disabled?: boolean;
+  confirmation?: string;
+}) {
+  const router = useRouter(),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(""),
+    [error, setError] = useState(false),
+    submissionLock = useRef(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      submissionLock.current ||
+      disabled ||
+      (confirmation && !window.confirm(confirmation))
+    )
+      return;
+    submissionLock.current = true;
+    setBusy(true);
+    setMessage("");
+    const body = {
+      ...data,
+      ...Object.fromEntries(new FormData(event.currentTarget)),
+    };
+    try {
+      const result = await post(path, body);
+      setError(false);
+      setMessage(success);
+      if (to || result.to) router.push(to || result.to);
+      router.refresh();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Request failed.");
+      setError(true);
+      if (path === "checkout") router.refresh();
+    } finally {
+      submissionLock.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <form className={className} onSubmit={submit}>
+      {children}
+      <button
+        type="submit"
+        disabled={busy || disabled}
+        className={quiet ? "button secondary" : "button"}
+        aria-busy={busy}
+      >
+        {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
+        {label}
+      </button>
+      {message && (
+        <span
+          role={error ? "alert" : "status"}
+          className={error ? "error" : "notice"}
+        >
+          {message}
+        </span>
+      )}
+    </form>
+  );
+}
+export function Field({
+  name,
+  label,
+  type = "text",
+  value = "",
+  required = true,
+  choices,
+  min,
+  max,
+}: {
+  name: string;
+  label: string;
+  type?: string;
+  value?: string | number | null;
+  required?: boolean;
+  choices?: string[];
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <label>
+      {label}
+      {choices ? (
+        <select name={name} defaultValue={value ?? ""} required={required}>
+          {choices.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      ) : type === "textarea" ? (
+        <textarea
+          name={name}
+          defaultValue={value ?? ""}
+          required={required}
+          rows={3}
+        />
+      ) : (
+        <input
+          name={name}
+          type={type}
+          defaultValue={value ?? ""}
+          required={required}
+          min={min}
+          max={max}
+          step={type === "number" ? "any" : undefined}
+        />
+      )}
+    </label>
+  );
+}
+export function AuthForm({
+  register,
+  next,
+}: {
+  register: boolean;
+  next: string;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [accountType, setType] = useState("tourist");
+  const router = useRouter();
+  const submissionLock = useRef(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (submissionLock.current) return;
+    submissionLock.current = true;
+    setBusy(true);
+    setError("");
+    let registrationResult: { to?: string } | undefined;
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      if (register && body.confirmPassword !== body.password)
+        throw Error("Passwords must match.");
+      if (register)
+        registrationResult = await post("register", body);
+      const result = await signIn("credentials", {
+        email: body.email,
+        password: body.password,
+        redirect: false,
+      });
+      if (!result?.ok || result.error)
+        throw Error(
+          result?.error?.includes("Too many")
+            ? "Too many sign-in attempts. Try again later."
+            : "Sign-in failed. Check your email and password.",
+        );
+      router.replace(registrationResult?.to || next);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to sign in.");
+    } finally {
+      submissionLock.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="form auth-form" aria-busy={busy} onSubmit={submit}>
+      {register && (
+        <>
+          <label>
+            Account type
+            <select
+              name="accountType"
+              value={accountType}
+              onChange={(e) => setType(e.target.value)}
+            >
+              <option value="tourist">Tourist</option>
+              <option value="seller">Seller application</option>
+            </select>
+          </label>
+          <Field
+            name="name"
+            label={accountType === "seller" ? "Owner name" : "Your name"}
+          />
+        </>
+      )}
+      <label>
+        Email or username
+        <span className="auth-input">
+          <Mail size={18} aria-hidden="true" />
+          <input autoComplete="email" name="email" type="email" required />
+        </span>
+      </label>
+      <label>
+        Password
+        <span className="auth-input">
+          <LockKeyhole size={18} aria-hidden="true" />
+          <input
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete={register ? "new-password" : "current-password"}
+            required
+            aria-describedby={register ? "password-hint password-strength" : undefined}
+            minLength={register ? 10 : undefined}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </span>
+        {register && (
+          <>
+            <small id="password-hint">Use at least 10 characters.</small>
+            <span className="password-strength" id="password-strength" aria-live="polite">
+              <span className={password.length >= 10 ? "strong" : password.length >= 6 ? "medium" : ""} />
+              <span className={password.length >= 10 ? "strong" : password.length >= 6 ? "medium" : ""} />
+              <span className={password.length >= 10 ? "strong" : ""} />
+              <small>{password ? (password.length >= 10 ? "Strong" : password.length >= 6 ? "Medium" : "Weak") : "Enter a password"}</small>
+            </span>
+          </>
+        )}
+      </label>
+      {register && (
+        <label>
+          Confirm password
+          <span className="auth-input">
+            <LockKeyhole size={18} aria-hidden="true" />
+            <input
+              type={showPassword ? "text" : "password"}
+              name="confirmPassword"
+              autoComplete="new-password"
+              required
+            />
+          </span>
+        </label>
+      )}
+
+      {register && accountType === "seller" && (
+        <fieldset className="auth-shop"><legend>Shop details</legend>
+          <Field name="region" label="Region" />
+          <Field name="phone" label="Phone" type="tel" />
+          <Field name="shopName" label="Shop name" />
+          <Field name="businessCategory" label="Business category" />
+          <Field name="address" label="Business location" />
+          <Field name="description" label="Shop description" type="textarea" />
+          <p>Shop submissions open after administrator approval.</p>
+        </fieldset>
+      )}
+
+      {error && <p role="alert" className="error">{error}</p>}
+      <button
+        type="submit"
+        className="button"
+        disabled={busy}
+        aria-busy={busy}
+        aria-label={
+          busy
+            ? register
+              ? "Creating account"
+              : "Signing in"
+            : undefined
+        }
+      >
+        {busy && <LoaderCircle className="button-spinner" size={16} aria-hidden="true" />}
+        {register ? "Create account" : "Sign in"}
+      </button>
+      <Link
+        className="text-link"
+        href={
+          (register ? "/sign-in" : "/register") +
+          "?next=" +
+          encodeURIComponent(next)
+        }
+      >
+        {register
+          ? "Already have an account? Sign in"
+          : "Create a HeriTrip account"}
+      </Link>
+    </form>
+  );
+}
+export function Logout() {
+  return <LogoutModal label="Logout" />;
+}

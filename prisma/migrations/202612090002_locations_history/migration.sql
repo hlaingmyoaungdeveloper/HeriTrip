@@ -1,0 +1,21 @@
+
+ALTER TABLE Shop ADD COLUMN address TEXT;
+ALTER TABLE Shop ADD COLUMN businessCategory TEXT;
+ALTER TABLE Shop ADD COLUMN region TEXT;
+ALTER TABLE Shop ADD COLUMN destination TEXT;
+ALTER TABLE Shop ADD COLUMN image TEXT;
+ALTER TABLE Shop ADD COLUMN latitude REAL;
+ALTER TABLE Shop ADD COLUMN longitude REAL;
+ALTER TABLE Product ADD COLUMN originId TEXT REFERENCES Destination(id) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE Product ADD COLUMN createdAt DATETIME;
+CREATE TABLE InventoryEvent (id INTEGER PRIMARY KEY AUTOINCREMENT, productId TEXT NOT NULL REFERENCES Product(id) ON DELETE CASCADE ON UPDATE CASCADE, previous INTEGER NOT NULL,stock INTEGER NOT NULL,createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX InventoryEvent_productId_createdAt_idx ON InventoryEvent(productId,createdAt);
+CREATE TABLE ApplicationEvent (id INTEGER PRIMARY KEY AUTOINCREMENT, shopId TEXT NOT NULL REFERENCES Shop(id) ON DELETE CASCADE ON UPDATE CASCADE,status TEXT NOT NULL,feedback TEXT,createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX ApplicationEvent_shopId_createdAt_idx ON ApplicationEvent(shopId,createdAt);
+CREATE TRIGGER inventory_change AFTER UPDATE OF stock ON Product WHEN NEW.stock <> OLD.stock BEGIN INSERT INTO InventoryEvent(productId,previous,stock) VALUES(NEW.id,OLD.stock,NEW.stock); END;
+CREATE TRIGGER inventory_open AFTER INSERT ON Product BEGIN INSERT INTO InventoryEvent(productId,previous,stock) VALUES(NEW.id,0,NEW.stock); END;
+CREATE TRIGGER application_open AFTER INSERT ON Shop BEGIN INSERT INTO ApplicationEvent(shopId,status,feedback) VALUES(NEW.id,NEW.status,NEW.feedback); END;
+CREATE TRIGGER application_review AFTER UPDATE OF status ON Shop WHEN NEW.status <> OLD.status BEGIN INSERT INTO ApplicationEvent(shopId,status,feedback) VALUES(NEW.id,NEW.status,NEW.feedback); END;
+UPDATE Shop SET region='Mandalay' WHERE demo AND id IN ('bagan-studio','loom-house');
+UPDATE Shop SET destination='Bagan' WHERE demo AND id='bagan-studio';
+UPDATE Product SET originId=(SELECT id FROM Destination WHERE slug='bagan') WHERE id='lacquer-bowl' AND shopId='bagan-studio';

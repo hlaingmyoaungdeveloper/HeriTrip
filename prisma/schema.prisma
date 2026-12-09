@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TOURIST
+  SELLER
+  ADMIN
+}
+
+enum Review {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Publication {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum Listing {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String
+  hash      String
+  role      Role       @default(TOURIST)
+  active    Boolean    @default(true)
+  phone     String?
+  address   String?
+  marketingOptIn Boolean @default(false)
+  version   Int        @default(0)
+  createdAt DateTime   @default(now())
+  decisions ModerationDecision[]
+  shop      Shop?
+  favorites Favorite[]
+  productFavorites ProductFavorite[]
+  cart      CartItem[]
+  orders    Order[]
+  checkouts Checkout[]
+
+  @@index([createdAt])
+}
+
+model Shop {
+  address String?
+  logo String?
+  businessCategory String?
+  region String?
+  destination String?
+  image String?
+  latitude Float?
+  longitude Float?
+  reviews ApplicationEvent[]
+  id          String    @id @default(cuid())
+  ownerId     String    @unique
+  owner       User      @relation(fields: [ownerId], references: [id])
+  name        String
+  contact     String
+  description String
+  status      Review    @default(PENDING)
+  feedback    String?
+  demo        Boolean   @default(false)
+  products    Product[]
+  orders      Order[]
+}
+
+model Destination {
+  products Product[]
+  id        String      @id @default(cuid())
+  slug      String      @unique
+  name      String
+  region    String
+  category  String
+  summary   String
+  history   String
+  culture   String
+  source    String
+  image     String?
+  alt       String?
+  gallery   Json?
+  credit    String?
+  creditUrl String?
+  latitude  Float?
+  longitude Float?
+  status    Publication @default(DRAFT)
+  favorites Favorite[]
+
+  @@index([status, region])
+}
+
+model Favorite {
+  userId        String
+  destinationId String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, destinationId])
+  @@index([destinationId, userId])
+}
+
+model Product {
+  originId String?
+  origin Destination? @relation(fields:[originId], references:[id],onDelete:SetNull)
+  createdAt DateTime?
+  inventory InventoryEvent[]
+  id          String      @id @default(cuid())
+  shopId      String
+  shop        Shop        @relation(fields: [shopId], references: [id])
+  name        String
+  category    String
+  description String
+  image       String?
+  price       Int
+  stock       Int
+  gallery     Json?
+  status      Listing     @default(DRAFT)
+  feedback    String?
+  cart        CartItem[]
+  items       OrderItem[]
+  favorites   ProductFavorite[]
+
+  @@index([status, category])
+  @@index([shopId, status])
+}
+
+model ProductFavorite {
+  userId    String
+  productId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId, userId])
+}
+
+model CartItem {
+  userId    String
+  productId String
+  quantity  Int
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([userId, productId])
+}
+
+model Checkout {
+  id     String  @id @default(cuid())
+  userId String
+  user   User    @relation(fields: [userId], references: [id])
+  key    String
+  orders Order[]
+
+  @@unique([userId, key])
+}
+
+model Order {
+  id         String         @id @default(cuid())
+  checkoutId String
+  checkout   Checkout       @relation(fields: [checkoutId], references: [id])
+  userId     String
+  user       User           @relation(fields: [userId], references: [id])
+  shopId     String
+  shop       Shop           @relation(fields: [shopId], references: [id])
+  recipient  String
+  phone      String
+  address    String
+  total      Decimal
+  status     OrderStatus    @default(PENDING)
+  createdAt  DateTime       @default(now())
+  items      OrderItem[]
+  history    StatusChange[]
+
+  @@index([shopId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  price     Int
+  quantity  Int
+}
+
+model StatusChange {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model RateBucket {
+  id        String   @id
+  hits      Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model InventoryEvent {
+ id Int @id @default(autoincrement())
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+ previous Int
+ stock Int
+ createdAt DateTime @default(now())
+ @@index([productId,createdAt])
+}
+model ApplicationEvent {
+ id Int @id @default(autoincrement())
+ shopId String
+ shop Shop @relation(fields:[shopId],references:[id],onDelete:Cascade)
+ status Review
+ feedback String?
+ createdAt DateTime @default(now())
+ @@index([shopId,createdAt])
+}
+
+model ModerationDecision {
+ id Int @id @default(autoincrement())
+ kind String
+ subjectId String
+ title String
+ status Review
+ feedback String?
+ reviewerId String
+ reviewer User @relation(fields:[reviewerId],references:[id])
+ createdAt DateTime @default(now())
+ @@index([kind,subjectId,createdAt])
+}

@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.local
+.local/
+prisma/index.db
+prisma/index.db-journal
+prisma/index.db-wal
+prisma/index.db-shm
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+prisma/test.db*
