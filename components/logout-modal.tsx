@@ -1,7 +1,9 @@
 "use client";
 
 import { LogOut, X } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { logoutDemo } from "@/lib/indexed-db";
+import { useRouter } from "next/navigation";
+import { useDemoAuth } from "./demo-auth-provider";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 
@@ -14,6 +16,8 @@ export function LogoutModal({
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { t } = useLanguage();
+  const router = useRouter();
+  const demoAuth = useDemoAuth();
   const visibleLabel = label === "Logout" ? t("common.logout") : label;
 
   useEffect(() => {
@@ -33,7 +37,9 @@ export function LogoutModal({
   async function confirmLogout() {
     if (busy) return;
     setBusy(true);
-    await signOut({ callbackUrl: "/" });
+    logoutDemo();
+    await demoAuth.refresh();
+    router.replace("/");
   }
 
   return (

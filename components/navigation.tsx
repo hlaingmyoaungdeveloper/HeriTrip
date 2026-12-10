@@ -7,6 +7,7 @@ import type { Role } from "@prisma/client";
 import { Brand } from "./brand";
 import { LanguageSwitcher, useLanguage } from "./language-provider";
 import { CurrencySwitcher } from "./currency-provider";
+import { useDemoAuth } from "./demo-auth-provider";
 const links = [
   ["/", "nav.home"],
   ["/explore", "nav.explore"],
@@ -27,6 +28,9 @@ export function Navigation({
     [open, setOpen] = useState(false),
     [cartCount, setCartCount] = useState(initialCartCount);
   const { t } = useLanguage();
+  const demoAuth = useDemoAuth();
+  name = demoAuth.user?.name ?? name;
+  role = demoAuth.user?.role ?? role;
   useEffect(() => {
     function change(event: Event) {
       const detail = (event as CustomEvent<{ amount?: number; count?: number }>).detail;

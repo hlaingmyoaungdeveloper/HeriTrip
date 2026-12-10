@@ -6,12 +6,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
 import { LogoutModal } from "./logout-modal";
 import { notifyCartState } from "@/lib/cart-events";
 import { useLanguage } from "./language-provider";
+import { loginDemo, registerDemo } from "@/lib/indexed-db";
+import { useDemoAuth } from "./demo-auth-provider";
 
 export async function post(path: string, data: unknown) {
   const r = await fetch("/api/" + path, {
@@ -231,6 +232,7 @@ export function AuthForm({
   const [accountType, setType] = useState("tourist");
   const router = useRouter();
   const { t } = useLanguage();
+  const demoAuth = useDemoAuth();
   const submissionLock = useRef(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -238,26 +240,23 @@ export function AuthForm({
     submissionLock.current = true;
     setBusy(true);
     setError("");
-    let registrationResult: { to?: string } | undefined;
     const body = Object.fromEntries(new FormData(e.currentTarget));
     try {
       if (register && body.confirmPassword !== body.password)
         throw Error("Passwords must match.");
-      if (register)
-        registrationResult = await post("register", body);
-      const result = await signIn("credentials", {
-        email: body.email,
-        password: body.password,
-        redirect: false,
-      });
-      if (!result?.ok || result.error)
-        throw Error(
-          result?.error?.includes("Too many")
-            ? "Too many sign-in attempts. Try again later."
-            : "Sign-in failed. Check your email and password.",
-        );
-      router.replace(registrationResult?.to || next);
-      router.refresh();
+      if (register) {
+        await registerDemo({
+          name: String(body.name),
+          email: String(body.email),
+          password: String(body.password),
+          role: body.accountType === "seller" ? "SELLER" : "TOURIST",
+        });
+      }
+      const user = await loginDemo(String(body.email), String(body.password));
+      if (!user) throw Error("Sign-in failed. Check your email and password.");
+      await demoAuth.refresh();
+      const roleHome = user.role === "ADMIN" ? "/admin/dashboard" : user.role === "SELLER" ? "/seller/dashboard" : "/profile";
+      router.replace(next && next !== "/profile" ? next : roleHome);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign in.");
     } finally {
