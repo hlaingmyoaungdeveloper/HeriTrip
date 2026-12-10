@@ -19,7 +19,7 @@ The original seller page combined unrelated management forms, and admin navigati
 
 ## Database and API
 
-Migration `202612090003_dashboards` adds nullable `Shop.logo` and an indexed `ModerationDecision` table with a reviewer foreign key. Each approval/rejection and its decision record share a transaction. Earlier application events remain available. The migration was deployed to the separate test database first, then to the application database. SQLite backups for both databases are in `.local/`. All original application fields and rows matched the application backup, including password hashes. Integrity and foreign-key checks passed.
+The PostgreSQL initial migration includes nullable `Shop.logo` and an indexed `ModerationDecision` table with a reviewer foreign key. Each approval/rejection and its decision record share a transaction. Application events remain available.
 
 | POST endpoint | Change |
 | --- | --- |
@@ -33,7 +33,7 @@ Migration `202612090003_dashboards` adds nullable `Shop.logo` and an indexed `Mo
 
 ## Verification and operating limits
 
-Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Browser and API integration tests use the production server with both server and runner pointed at `file:./test.db`. Run `npm run test:flows` for the three user journeys and `npm run test:provider` for language-provider outages. The flow suite creates and removes its test fixtures and saves admin and seller screenshots in `.local/verification/`.
+Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Browser and API integration tests use a disposable PostgreSQL database with `DATABASE_URL` and `TEST_DATABASE_URL` set to the same test connection. Run `npm run test:flows` for the three user journeys and `npm run test:provider` for language-provider outages. The flow suite creates and removes its test fixtures and saves admin and seller screenshots in `.local/verification/`.
 
 Sales use delivered order value by order date. Cash on delivery is the only payment method. Cash collection and financial refunds are handled outside the app. Reviewer attribution starts when the migration is applied, and the app does not invent reviewers for past decisions.
 

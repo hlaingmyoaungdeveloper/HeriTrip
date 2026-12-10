@@ -17,8 +17,16 @@ export const credentials = z.object({
     .max(72)
     .refine((v) => Buffer.byteLength(v) <= 72, "Use at most 72 bytes."),
 });
+const authSecret = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
+
+if (process.env.NODE_ENV === "production" && !authSecret) {
+  throw new Error(
+    "NEXTAUTH_SECRET (or AUTH_SECRET) must be configured in production.",
+  );
+}
+
 export const authOptions: NextAuthOptions = {
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: authSecret,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   pages: { signIn: "/sign-in" },
   providers: [

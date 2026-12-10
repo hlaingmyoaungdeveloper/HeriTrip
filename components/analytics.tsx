@@ -287,12 +287,12 @@ export async function Analytics({
     }
     const [monthly, topProducts] = await Promise.all([
       db.$queryRaw<SellerMonth[]>(Prisma.sql`
-        SELECT strftime('%Y-%m', "createdAt") AS month,
+        SELECT TO_CHAR("createdAt", 'YYYY-MM') AS month,
           COALESCE(SUM(CASE WHEN "status" = 'DELIVERED' THEN "total" ELSE 0 END), 0) AS sales,
           COUNT(*) AS orders
         FROM "Order" WHERE "shopId" = ${shopId}
         AND "createdAt" >= ${start}
-        GROUP BY strftime('%Y-%m', "createdAt") ORDER BY month
+        GROUP BY TO_CHAR("createdAt", 'YYYY-MM') ORDER BY month
       `),
       db.$queryRaw<SellerProduct[]>(Prisma.sql`
         SELECT i."name", SUM(i."quantity") AS quantity
@@ -364,21 +364,21 @@ export async function Analytics({
           SUM(CASE WHEN o."status" = 'DELIVERED' THEN o."total" ELSE 0 END) AS amount
         FROM "Order" o WHERE 1 = 1 ${orderFilters}
         UNION ALL
-        SELECT 'status', o."status", COUNT(*),
+        SELECT 'status', o."status"::text, COUNT(*),
           SUM(CASE WHEN o."status" = 'DELIVERED' THEN o."total" ELSE 0 END)
         FROM "Order" o WHERE 1 = 1 ${orderFilters} GROUP BY o."status"
         UNION ALL
-        SELECT 'trend', strftime('%Y-%m', o."createdAt"), COUNT(*),
+        SELECT 'trend', TO_CHAR(o."createdAt", 'YYYY-MM'), COUNT(*),
           SUM(CASE WHEN o."status" = 'DELIVERED' THEN o."total" ELSE 0 END)
-        FROM "Order" o WHERE 1 = 1 ${orderFilters} GROUP BY strftime('%Y-%m', o."createdAt")
+        FROM "Order" o WHERE 1 = 1 ${orderFilters} GROUP BY TO_CHAR(o."createdAt", 'YYYY-MM')
         UNION ALL
-        SELECT 'monthly', strftime('%Y-%m', o."createdAt"), COUNT(*), SUM(o."total")
+        SELECT 'monthly', TO_CHAR(o."createdAt", 'YYYY-MM'), COUNT(*), SUM(o."total")
         FROM "Order" o WHERE o."status" = 'DELIVERED' ${orderFilters}
-        GROUP BY strftime('%Y-%m', o."createdAt")
+        GROUP BY TO_CHAR(o."createdAt", 'YYYY-MM')
         UNION ALL
-        SELECT 'daily', strftime('%Y-%m-%d', o."createdAt"), COUNT(*), SUM(o."total")
+        SELECT 'daily', TO_CHAR(o."createdAt", 'YYYY-MM-DD'), COUNT(*), SUM(o."total")
         FROM "Order" o WHERE o."status" = 'DELIVERED' ${orderFilters}
-        GROUP BY strftime('%Y-%m-%d', o."createdAt")
+        GROUP BY TO_CHAR(o."createdAt", 'YYYY-MM-DD')
         UNION ALL
         SELECT 'region', COALESCE(s."region", 'Unspecified'), COUNT(*), SUM(o."total")
         FROM "Order" o LEFT JOIN "Shop" s ON s."id" = o."shopId"
@@ -404,9 +404,9 @@ export async function Analytics({
       shopId
         ? Promise.resolve([] as Registration[])
         : db.$queryRaw<Registration[]>(Prisma.sql`
-            SELECT "role" AS role, strftime('%Y-%m', "createdAt") AS month,
+            SELECT "role"::text AS role, TO_CHAR("createdAt", 'YYYY-MM') AS month,
               COUNT(*) AS count
-            FROM "User" GROUP BY "role", strftime('%Y-%m', "createdAt")
+            FROM "User" GROUP BY "role", TO_CHAR("createdAt", 'YYYY-MM')
             ORDER BY month
           `),
       shopId

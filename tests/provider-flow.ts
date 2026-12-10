@@ -13,7 +13,11 @@ async function listen(server: Server) {
   return (server.address() as AddressInfo).port;
 }
 async function run() {
-  if (process.env.DATABASE_URL !== "file:./test.db")
+  if (
+    !process.env.TEST_DATABASE_URL ||
+    process.env.DATABASE_URL !== process.env.TEST_DATABASE_URL ||
+    !process.env.DATABASE_URL.startsWith("postgresql://")
+  )
     throw Error("Select a development or test database.");
   const upstream = createServer((_request, response) => {
     setTimeout(() => {

@@ -18,7 +18,9 @@ const base =
   "http://localhost:3000";
 if (
   process.env.NODE_ENV === "production" ||
-  process.env.DATABASE_URL !== "file:./test.db" ||
+  !process.env.TEST_DATABASE_URL ||
+  process.env.DATABASE_URL !== process.env.TEST_DATABASE_URL ||
+  !process.env.DATABASE_URL.startsWith("postgresql://") ||
   !["127.0.0.1", "localhost"].includes(new URL(base).hostname)
 )
   throw Error("Use a local HeriTrip demo or test instance.");

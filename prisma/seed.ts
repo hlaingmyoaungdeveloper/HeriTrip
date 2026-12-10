@@ -8,10 +8,11 @@ async function seed() {
   const databaseUrl = process.env.DATABASE_URL || "";
   if (
     process.env.NODE_ENV === "production" ||
-    !["file:./dev.db", "file:./index.db", "file:./test.db"].includes(databaseUrl)
+    process.env.ALLOW_DEMO_SEED !== "true" ||
+    !databaseUrl.startsWith("postgresql://")
   ) {
     throw Error(
-      "Seed requires an explicit SQLite development or test database path.",
+      "Seed requires ALLOW_DEMO_SEED=true and a non-production PostgreSQL database.",
     );
   }
   const password = process.env.DEMO_PASSWORD;

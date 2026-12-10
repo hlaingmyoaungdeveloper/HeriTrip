@@ -1,6 +1,6 @@
 # HeriTrip
 
-HeriTrip is a Myanmar heritage guide and handicraft marketplace. Follow [SQLite setup](DATABASE_SETUP.md) to configure the project. The app uses Next.js App Router, TypeScript, Tailwind, NextAuth, Zod, Prisma and SQLite. Start the configured workspace with `npm run dev`.
+HeriTrip is a Myanmar heritage guide and handicraft marketplace. Follow [PostgreSQL setup](DATABASE_SETUP.md) to configure the project. The app uses Next.js App Router, TypeScript, Tailwind, NextAuth, Zod, Prisma and PostgreSQL. Start the configured workspace with `npm run dev`.
 
 ## Local setup
 
@@ -20,10 +20,11 @@ Open http://localhost:3000. For a production build use `npm run build` followed 
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | `file:./index.db` resolves to `prisma/index.db`. Browser tests use `file:./test.db`. |
+| `DATABASE_URL` | PostgreSQL connection URL. Vercel deployments must use a `postgresql://` URL with SSL when required by the provider. |
 | `NEXTAUTH_URL` | Canonical app origin, including port. Use HTTPS for a deployed instance. |
-| `NEXTAUTH_SECRET` | Random server-side session secret, shared across replicas. |
-| `DEMO_PASSWORD` | Password given to the four demo accounts on initial provisioning. Use 12–72 bytes. |
+| `NEXTAUTH_SECRET` | Required random server-side session secret shared across Vercel instances. `AUTH_SECRET` is accepted as a fallback. |
+| `DEMO_PASSWORD` | Password given to demo accounts on initial provisioning. Use 12–72 bytes. |
+| `ALLOW_DEMO_SEED` | Set to `true` only when intentionally seeding a non-production PostgreSQL database. |
 | `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | Optional credentials, model and base URL for an OpenAI-compatible chat-completions service. The defaults use OpenAI and `gpt-4o-mini`. |
 | `UPLOAD_DRIVER`, `UPLOAD_DIR` | Use `local` with persistent disk storage, defaulting to `.local/uploads`. |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_PUBLIC_BASE_URL` | For `UPLOAD_DRIVER=s3`, configure a bucket, its region and the public HTTPS URL for reading image objects. Set an endpoint for S3-compatible storage. |
@@ -43,7 +44,7 @@ The local image endpoint validates file contents, enforces size and pixel limits
 | `weaver@haritrip.test` | The Loom House |
 | `admin@haritrip.test` | Seller review, listing moderation, destination publishing, account status and platform orders |
 
-Use the `DEMO_PASSWORD` from your local environment. Public registration always creates a tourist. Approval of a seller application grants the seller role. The seed only runs against the local index.db or test.db outside production. Reruns insert missing demo records and preserve existing passwords, stock and edits.
+Use the `DEMO_PASSWORD` from your local environment. Public registration always creates a tourist. Approval of a seller application grants the seller role. The seed requires `ALLOW_DEMO_SEED=true`, a PostgreSQL URL and a non-production environment. Reruns insert missing demo records and preserve existing passwords, stock and edits.
 
 The demo catalog contains three heritage destinations, two shops and three crafts. The fictional product illustrations were generated for this demo. Destination records link to their historical source and photograph attribution.
 
@@ -90,7 +91,7 @@ The flow suite uses unique test accounts and products, exercises browser screens
 
 ## Deploy
 
-See [Database setup and deployment](DATABASE_SETUP.md).
+In Vercel, configure `DATABASE_URL`, `NEXTAUTH_SECRET` and `NEXTAUTH_URL`. Use `npm run vercel-build` so Prisma Client is generated and PostgreSQL migrations are applied before the Next.js build. See [Database setup and deployment](DATABASE_SETUP.md).
 
 ## Maps and operations
 

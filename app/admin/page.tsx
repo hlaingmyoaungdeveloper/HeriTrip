@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { Intro } from "@/components/catalog";
@@ -26,11 +25,6 @@ import {
 import { Text } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n";
 import { Money } from "@/components/currency-provider";
-
-type MonthlyOrderRow = {
-  month: string;
-  count: number | bigint;
-};
 
 const PLATFORM_REVENUE_RATE = 0.07;
 
@@ -111,21 +105,24 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Qu
       skip: (ordersPage - 1) * pageSize,
       take: pageSize,
     }),
-    db.$queryRaw<MonthlyOrderRow[]>(Prisma.sql`
-      SELECT strftime('%Y-%m', "createdAt") AS month, COUNT(*) AS count
-      FROM "Order"
-      WHERE "createdAt" >= ${chartStart}
-      GROUP BY strftime('%Y-%m', "createdAt")
-      ORDER BY month
-    `),
+    db.order.findMany({
+      where: { createdAt: { gte: chartStart } },
+      select: { createdAt: true },
+      orderBy: { createdAt: "asc" },
+    }),
     db.order.groupBy({
       by: ["status"],
       _count: { _all: true },
     }),
   ]);
   const chartData = {
-    monthlyOrders: monthlyOrderRows.map(
-      (row) => [row.month, Number(row.count)] as ModeratorChartDatum,
+    monthlyOrders: Array.from(
+      monthlyOrderRows.reduce((months, order) => {
+        const month = order.createdAt.toISOString().slice(0, 7);
+        months.set(month, (months.get(month) ?? 0) + 1);
+        return months;
+      }, new Map<string, number>()),
+      (row) => row as ModeratorChartDatum,
     ),
     orderStatuses: orderStatusRows.map(
       (row) => [row.status, row._count._all] as ModeratorChartDatum,
