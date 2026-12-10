@@ -8,7 +8,7 @@ async function seed() {
   const databaseUrl = process.env.DATABASE_URL || "";
   if (
     process.env.NODE_ENV === "production" ||
-    !["file:./index.db", "file:./test.db"].includes(databaseUrl)
+    !["file:./dev.db", "file:./index.db", "file:./test.db"].includes(databaseUrl)
   ) {
     throw Error(
       "Seed requires an explicit SQLite development or test database path.",
@@ -25,8 +25,10 @@ async function seed() {
   const digest = await hash(password, 12);
   const people = [
     ["tourist", "Maya", "TOURIST"],
+    ["traveler", "Thiri Aung", "TOURIST"],
     ["seller", "Daw Hnin", "SELLER"],
     ["weaver", "Ko Min", "SELLER"],
+    ["pending-seller", "Ma Nandar", "SELLER"],
     ["admin", "HeriTrip Editor", "ADMIN"],
   ] as const;
   await db.$transaction(async (tx) => {
@@ -70,6 +72,48 @@ async function seed() {
           contact: owner + "@haritrip.test",
           status: "APPROVED",
           demo: true,
+        },
+      });
+    }
+    await tx.shop.upsert({
+      where: { id: "sample-pending-shop" },
+      update: {},
+      create: {
+        id: "sample-pending-shop",
+        ownerId: "demo-pending-seller",
+        name: "Inle Lotus Crafts",
+        description:
+          "Lotus-fiber accessories and handwoven keepsakes made near Inle Lake.",
+        contact: "pending-seller@haritrip.test",
+        address: "Nyaungshwe Township",
+        region: "Shan",
+        destination: "Inle Lake",
+        businessCategory: "Textiles",
+        status: "PENDING",
+        demo: true,
+      },
+    });
+    if (
+      !(await tx.applicationEvent.findFirst({
+        where: { shopId: "sample-pending-shop", status: "PENDING" },
+      }))
+    ) {
+      await tx.applicationEvent.create({
+        data: { shopId: "sample-pending-shop", status: "PENDING" },
+      });
+    }
+    for (const category of [
+      ["Lacquerware", "Traditional layered and hand-etched lacquer crafts."],
+      ["Textiles", "Handwoven cotton, silk and lotus-fiber goods."],
+      ["Basketry", "Bamboo and rattan pieces woven for daily use."],
+      ["Woodcraft", "Carved decorative and household objects."],
+    ] as const) {
+      await tx.category.upsert({
+        where: { name: category[0] },
+        update: {},
+        create: {
+          name: category[0],
+          description: category[1],
         },
       });
     }
@@ -196,6 +240,39 @@ async function seed() {
         stock: 9,
         shopId: "loom-house",
       },
+      {
+        id: "lacquer-tea-tray",
+        name: "Etched lacquer tea tray",
+        category: "Lacquerware",
+        description:
+          "A round serving tray finished with traditional floral engraving.",
+        price: 48000,
+        stock: 4,
+        shopId: "bagan-studio",
+        status: "APPROVED" as const,
+      },
+      {
+        id: "lotus-table-runner",
+        name: "Lotus blend table runner",
+        category: "Textiles",
+        description:
+          "A naturally toned table runner woven from lotus fiber and cotton.",
+        price: 56000,
+        stock: 6,
+        shopId: "loom-house",
+        status: "PENDING" as const,
+      },
+      {
+        id: "bamboo-lantern-draft",
+        name: "Woven bamboo lantern",
+        category: "Basketry",
+        description:
+          "A lightweight woven shade designed for a warm ambient light.",
+        price: 24000,
+        stock: 2,
+        shopId: "loom-house",
+        status: "DRAFT" as const,
+      },
     ])
       await tx.product.upsert({
         where: { id: p.id },
@@ -205,11 +282,160 @@ async function seed() {
           originId: p.id === "lacquer-bowl" ? bagan?.id : undefined,
           createdAt: new Date(),
           image: "/crafts/" + p.id + ".jpg",
-          status: "APPROVED",
+          status: "status" in p ? p.status : "APPROVED",
         },
       });
+
+    const now = new Date();
+    const daysAgo = (days: number) =>
+      new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const products = await tx.product.findMany({
+      where: {
+        id: { in: ["lacquer-bowl", "cotton-scarf", "bamboo-basket", "lacquer-tea-tray"] },
+      },
+      select: { id: true, name: true, price: true, stock: true, shopId: true },
+    });
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const lacquerBowl = productById.get("lacquer-bowl");
+    const cottonScarf = productById.get("cotton-scarf");
+    const bambooBasket = productById.get("bamboo-basket");
+    const lacquerTray = productById.get("lacquer-tea-tray");
+
+    for (const product of products) {
+      if (!(await tx.inventoryEvent.findFirst({ where: { productId: product.id } }))) {
+        await tx.inventoryEvent.create({
+          data: {
+            productId: product.id,
+            previous: product.stock + 5,
+            stock: product.stock,
+            createdAt: daysAgo(12),
+          },
+        });
+      }
+    }
+
+    await tx.favorite.upsert({
+      where: {
+        userId_destinationId: {
+          userId: "demo-tourist",
+          destinationId: bagan!.id,
+        },
+      },
+      update: {},
+      create: { userId: "demo-tourist", destinationId: bagan!.id },
+    });
+    if (lacquerBowl) {
+      await tx.productFavorite.upsert({
+        where: {
+          userId_productId: {
+            userId: "demo-tourist",
+            productId: lacquerBowl.id,
+          },
+        },
+        update: {},
+        create: { userId: "demo-tourist", productId: lacquerBowl.id },
+      });
+      await tx.cartItem.upsert({
+        where: {
+          userId_productId: {
+            userId: "demo-traveler",
+            productId: lacquerBowl.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: "demo-traveler",
+          productId: lacquerBowl.id,
+          quantity: 1,
+        },
+      });
+    }
+
+    const sampleOrders = [
+      {
+        id: "demo-order-delivered",
+        key: "demo-checkout-delivered",
+        userId: "demo-tourist",
+        shopId: "bagan-studio",
+        status: "DELIVERED" as const,
+        createdAt: daysAgo(28),
+        items: lacquerBowl && lacquerTray
+          ? [
+              { product: lacquerBowl, quantity: 1 },
+              { product: lacquerTray, quantity: 1 },
+            ]
+          : [],
+        history: ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"] as const,
+      },
+      {
+        id: "demo-order-processing",
+        key: "demo-checkout-processing",
+        userId: "demo-traveler",
+        shopId: "loom-house",
+        status: "PROCESSING" as const,
+        createdAt: daysAgo(8),
+        items: cottonScarf ? [{ product: cottonScarf, quantity: 2 }] : [],
+        history: ["PENDING", "CONFIRMED", "PROCESSING"] as const,
+      },
+      {
+        id: "demo-order-pending",
+        key: "demo-checkout-pending",
+        userId: "demo-tourist",
+        shopId: "loom-house",
+        status: "PENDING" as const,
+        createdAt: daysAgo(2),
+        items: bambooBasket ? [{ product: bambooBasket, quantity: 1 }] : [],
+        history: ["PENDING"] as const,
+      },
+    ];
+
+    for (const order of sampleOrders) {
+      if (!order.items.length) continue;
+      const checkout = await tx.checkout.upsert({
+        where: { userId_key: { userId: order.userId, key: order.key } },
+        update: {},
+        create: { userId: order.userId, key: order.key },
+      });
+      const total = order.items.reduce(
+        (sum, item) => sum + item.product.price * item.quantity,
+        0,
+      );
+      await tx.order.upsert({
+        where: { id: order.id },
+        update: {},
+        create: {
+          id: order.id,
+          checkoutId: checkout.id,
+          userId: order.userId,
+          shopId: order.shopId,
+          recipient: order.userId === "demo-tourist" ? "Maya" : "Thiri Aung",
+          phone: "+95 9 420 000 001",
+          address: "Sample delivery address, Yangon",
+          total,
+          status: order.status,
+          createdAt: order.createdAt,
+          items: {
+            create: order.items.map((item, index) => ({
+              id: `${order.id}-item-${index + 1}`,
+              productId: item.product.id,
+              name: item.product.name,
+              price: item.product.price,
+              quantity: item.quantity,
+            })),
+          },
+          history: {
+            create: order.history.map((status, index) => ({
+              status,
+              createdAt: new Date(
+                order.createdAt.getTime() + index * 24 * 60 * 60 * 1000,
+              ),
+            })),
+          },
+        },
+      });
+    }
   });
-  console.log("Demo users, shops, crafts and destinations ready.");
+  console.log("Demo users, shops, destinations, products and orders ready.");
 }
 seed()
   .catch((e) => {
