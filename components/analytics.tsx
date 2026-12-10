@@ -478,7 +478,7 @@ export async function Analytics({
     ["Delivered sales", <Money key="delivered-sales" amount={revenue} />],
     ["This month", <Money key="this-month" amount={monthly.get(new Date().toISOString().slice(0, 7)) || 0} />],
     ["Orders", Number(summary?.count ?? 0)],
-    ["Average order value", <Money key="average-order" amount={averageOrder} />],
+    ["Average order value", <Money key="average-order-value" amount={averageOrder} />],
     ["Pending", statuses.get("PENDING") || 0],
     ["Completed", statuses.get("DELIVERED") || 0],
     ["Products", products],
